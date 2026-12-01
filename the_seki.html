@@ -199,4 +199,36 @@
     spinning=false;
     renderWheel();
     renderLists();
-    (spinBtn.d
+    (spinBtn.disabled ? resetBtn : spinBtn).focus();
+  });
+  function showDraw(){
+    setupForm.hidden=true;
+    drawArea.hidden=false;
+  }
+  setupForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!participantCount.reportValidity())return;
+    seatCount=participantCount.valueAsNumber;
+    totalCount.textContent=seatCount;
+    showDraw();
+    reset();
+    spinBtn.focus();
+  });
+  changeCount.addEventListener('click',()=>{
+    participantCount.value=seatCount;
+    backToDraw.hidden=false;
+    drawArea.hidden=true;
+    setupForm.hidden=false;
+    participantCount.focus();
+    participantCount.select();
+  });
+  backToDraw.addEventListener('click',()=>{
+    showDraw();
+    changeCount.focus();
+  });
+  spinBtn.addEventListener('click',spin);
+  resetBtn.addEventListener('click',reset);
+})();
+</script>
+</body>
+</html>
