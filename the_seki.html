@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111326" />
+  <title>座席決めルーレット</title>
+  <style>
+    :root{font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;color-scheme:dark;--bg:#101326;--card:#1a1d35;--line:rgba(255,255,255,.12);--text:#f9f9ff;--muted:#a8accb;--gold:#ffdc98;}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 50% -25%,#3e285e 0,transparent 55%),radial-gradient(ellipse at 85% 90%,#173a53 0,transparent 45%),var(--bg);color:var(--text)}
+    body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(#ffffff44 .7px,transparent .8px);background-size:30px 30px;mask-image:linear-gradient(to bottom,black,transparent 90%)}
+    .wrap{position:relative;max-width:1110px;margin:auto;padding:36px 22px 45px}
+    header{text-align:center;margin-bottom:27px}.eyebrow{display:inline-flex;align-items:center;gap:8px;letter-spacing:.32em;font-size:12px;color:#e7caee;font-weight:800;margin-bottom:10px}.eyebrow::before,.eyebrow::after{content:"✦";letter-spacing:0;font-size:13px;color:#f8bc94}h1{font-size:clamp(29px,4.7vw,46px);letter-spacing:.045em;line-height:1.2;margin:0 0 11px;font-weight:900}.grad{background:linear-gradient(100deg,#fff,#f4cfb6 53%,#c2bbff);color:transparent;background-clip:text}.intro{color:var(--muted);font-size:14px;line-height:1.8;margin:0}
+    .layout{display:grid;grid-template-columns:minmax(0,1.43fr) minmax(280px,.85fr);gap:20px;align-items:stretch}.panel{background:linear-gradient(150deg,#232540ec,#171b32e9);border:1px solid var(--line);border-radius:29px;box-shadow:0 22px 60px #06081555;backdrop-filter:blur(10px)}.play{padding:25px 20px 27px;text-align:center;overflow:hidden}.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 auto 8px;max-width:550px}.little{font-size:12px;font-weight:800;letter-spacing:.08em;color:#d0d3e9}.count{font-weight:800;color:#fff;font-size:13px;background:#ffffff17;border:1px solid #ffffff20;border-radius:999px;padding:8px 13px}.count strong{font-size:19px;color:var(--gold);font-variant-numeric:tabular-nums}
+    .wheel-stage{position:relative;width:min(100%,520px);aspect-ratio:1;margin:4px auto 15px;display:grid;place-items:center;filter:drop-shadow(0 17px 22px #05061366)}.wheel-stage::after{content:"";position:absolute;inset:4.9%;border:1px solid #ffffff1f;border-radius:50%;pointer-events:none}.wheel-rim{width:89%;height:89%;border-radius:50%;padding:10px;background:linear-gradient(145deg,#ffe9ae 0%,#bc88ff 32%,#70d2db 60%,#fdd69b 100%);box-shadow:inset 0 0 0 2px #ffffff70,0 0 0 5px #ffffff08,0 0 45px #a18fff22;position:relative}.wheel-rim:before{content:"";position:absolute;inset:5px;border:1px solid #ffffff99;border-radius:50%;pointer-events:none;z-index:4}.wheel{width:100%;height:100%;border-radius:50%;position:relative;overflow:hidden;border:4px solid #171b32;background:#303455;will-change:transform;transform:rotate(0deg)}.wheel:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at center,#0e123b11 15%,transparent 50%,#080b3330 100%);pointer-events:none}.wheel.empty{background:radial-gradient(circle,#43405a,#232740)!important}.slice-label{position:absolute;top:50%;left:50%;width:47px;height:47px;display:grid;place-items:center;line-height:1;background:#ffffffeb;color:#22243b;border:2px solid #ffffffad;border-radius:50%;box-shadow:0 2px 10px #11132d55;font-size:clamp(17px,3vw,23px);font-weight:900;font-variant-numeric:tabular-nums;z-index:2;pointer-events:none}.slice-label.small{width:39px;height:39px;font-size:18px}.wheel-center{position:absolute;left:50%;top:50%;width:24%;height:24%;border-radius:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;background:radial-gradient(circle at 25% 25%,#fff8e8,#ffdfab 53%,#f4a998);border:5px solid #ffffffaa;box-shadow:0 0 0 5px #21213c,0 4px 16px #070a1c77;color:#3e3455;font-weight:900;font-size:clamp(10px,1.8vw,15px);letter-spacing:.13em}.wheel-center span{font-size:clamp(8px,1vw,10px);letter-spacing:.13em;color:#6e5d78}.pointer{position:absolute;top:0%;left:50%;transform:translateX(-50%);z-index:10;width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:34px solid #fff3d5;filter:drop-shadow(0 4px 4px #111223cc)}.pointer:before{content:"";position:absolute;top:-38px;left:-7px;width:14px;height:14px;border-radius:50%;background:#fff6e3}.pointer.ticking{animation:tick .15s ease-in-out infinite alternate}@keyframes tick{from{transform:translateX(-50%) rotate(-7deg)}to{transform:translateX(-50%) rotate(7deg)}}
+    .play-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.spin-btn{display:flex;justify-content:center;align-items:center;gap:10px;border:0;border-radius:17px;background:linear-gradient(105deg,#f8dd97,#ffadad 56%,#c8b1ff);color:#242238;font-weight:900;letter-spacing:.04em;font-size:17px;padding:16px 24px;min-width:235px;box-shadow:0 8px 22px #f2a7a32d;cursor:pointer;transition:transform .15s,filter .15s}.spin-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.05)}.spin-btn:active:not(:disabled){transform:translateY(1px)}button:focus-visible{outline:3px solid #fff;outline-offset:4px}.spin-btn:disabled{cursor:default;filter:saturate(.55);opacity:.65}.reset-btn{background:#ffffff0e;border:1px solid #ffffff36;color:#ecedff;border-radius:17px;padding:16px 18px;font-size:14px;font-weight:700;cursor:pointer}.reset-btn:hover{background:#ffffff22}.help{font-size:12px;color:var(--muted);margin:14px 0 0}
+    .side{padding:24px;display:flex;flex-direction:column;gap:19px}.side h2{margin:0;font-size:15px;font-weight:800;letter-spacing:.03em;display:flex;justify-content:space-between;align-items:center}.last{border:1px solid #ffceac6d;background:linear-gradient(140deg,#6648665e,#2d344660);padding:19px;border-radius:19px;text-align:center;min-height:173px;display:flex;flex-direction:column;justify-content:center;align-items:center}.last .overline{color:#ffdebc;font-size:12px;font-weight:700;letter-spacing:.18em}.last .selected{font-size:73px;font-weight:950;line-height:1.15;color:#fff0cd;text-shadow:0 4px 25px #ffd99d43;font-variant-numeric:tabular-nums}.last .selected.placeholder{color:#777d9a;font-size:50px}.last .sub{font-size:12px;color:#d8cade}.last.pulse{animation:celebrate .65s ease both}@keyframes celebrate{0%{transform:scale(.93)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+    .section{padding-top:4px}.section h2{margin-bottom:12px}.tag{border:1px solid #ffffff1d;background:#ffffff0c;color:#bfc1dd;padding:4px 9px;border-radius:50px;font-size:11px}.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:39px}.chip{display:inline-grid;place-items:center;background:#ffffff15;border:1px solid #ffffff24;min-width:38px;height:38px;border-radius:12px;font-size:16px;font-weight:900;color:#f4f3ff}.empty-message{font-size:13px;color:#bac0db;padding:8px 0;line-height:1.6}.divider{height:1px;background:var(--line)}.history{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.history-item{border-radius:12px;background:#ffffff0f;border:1px solid #ffffff19;padding:9px 2px;text-align:center;min-width:0}.history-item .idx{display:block;color:#b3b6d2;font-size:10px;margin-bottom:2px}.history-item .val{font-size:22px;font-weight:900;color:#ffdfae}.history-item.newest{border-color:#ffc5a68a;background:#ffbfa91a}.done{text-align:center;font-size:13px;font-weight:800;line-height:1.7;color:#ffe1b5;display:none}.done.show{display:block}footer{margin-top:20px;text-align:center;color:#8287aa;font-size:11px;letter-spacing:.12em}
+    @media (max-width:760px){.wrap{padding:26px 12px 24px}.layout{grid-template-columns:1fr;gap:14px}.play{padding:18px 12px 20px}.side{padding:20px;gap:17px}.wheel-stage{max-width:470px;margin-bottom:9px}.wheel-rim{padding:8px}.slice-label{width:37px;height:37px;font-size:19px}.slice-label.small{width:32px;height:32px;font-size:16px}.pointer{border-left-width:14px;border-right-width:14px;border-top-width:26px}.pointer:before{top:-30px;left:-5px;width:10px;height:10px}.last{min-height:130px}.last .selected{font-size:62px}.spin-btn{min-width:205px;font-size:15px;padding:14px 18px}.reset-btn{padding:14px}.history{grid-template-columns:repeat(5,1fr)}}@media (max-width:380px){.spin-btn{min-width:177px}.slice-label{width:32px;height:32px;font-size:16px}.slice-label.small{width:28px;height:28px;font-size:14px}}
+    @media (prefers-reduced-motion: reduce){.spin-btn{transition:none}.last.pulse{animation:none}.pointer.ticking{animation:none}}
+    [hidden]{display:none!important}
+    .setup{width:min(100%,28rem);margin:0 auto;padding:clamp(1.25rem,5vw,2rem)}
+    .setup label{display:block;font-size:1.125rem;font-weight:800}
+    .setup input{display:block;width:100%;margin:.65rem 0 .45rem;padding:.7rem .9rem;border:1px solid var(--muted);border-radius:.75rem;background:#111326;color:var(--text);font:inherit;font-size:1.25rem}
+    .setup-help{margin:0 0 1rem;color:var(--muted);font-size:.875rem}
+    .setup-actions{display:flex;flex-wrap:wrap;gap:.65rem}
+    .setup-actions .spin-btn{min-width:0}
+    .change-count{min-height:44px}
+    .wheel{--wheel-angle:0deg;transform:rotate(var(--wheel-angle));container-type:inline-size}
+    .slice-label{transform:translate(-50%,-50%) rotate(calc(-1 * var(--wheel-angle)))}
+    .slice-label.dense{width:min(34px,var(--label-size));height:min(34px,var(--label-size));border-width:1px;font-size:min(16px,var(--label-font))}
+    .winner-dialog{width:min(90vw,28rem);max-height:90dvh;overflow:auto;padding:clamp(1.25rem,5vw,2.75rem);border:1px solid #ffe9ae80;border-radius:1.75rem;background:#232441;color:var(--text);text-align:center;box-shadow:0 0 5rem #b892ff45}
+    .winner-dialog::backdrop{background:#0c0b1ed6}
+    .winner-dialog h2{margin:0;font-size:clamp(1rem,4vw,1.4rem);color:var(--gold)}
+    .winner-number{display:block;margin:.1em 0;font-size:clamp(4rem, min(24vw, 34dvh), 11rem);line-height:1;font-weight:900;font-variant-numeric:tabular-nums;color:#ffdc98}
+    .winner-number small{margin-inline-start:.2em;font-size:.26em}
+    .winner-close{min-height:44px;margin-top:.5rem}
+  </style>
+</head>
+<body>
+<div class="wrap">
+<header><h1><span class="grad">座席決めルーレット</span></h1><p class="intro">座席番号を、1人ずつ抽選します。</p></header>
+<form class="panel setup" id="setupForm">
+  <label for="participantCount">参加人数</label>
+  <input id="participantCount" type="number" inputmode="numeric" min="1" max="30" step="1" required placeholder="例：10" aria-describedby="countHelp">
+  <p class="setup-help" id="countHelp">1〜30人で抽選できます。</p>
+  <div class="setup-actions">
+    <button class="spin-btn" type="submit">抽選を始める</button>
+    <button class="reset-btn" id="backToDraw" type="button" hidden>抽選に戻る</button>
+  </div>
+</form>
+<main class="layout" id="drawArea" hidden>
+  <section class="panel play" aria-label="座席番号のルーレット">
+    <div class="topbar"><button class="reset-btn change-count" id="changeCount" type="button">人数を変更</button><span class="count">残り <strong id="remainingCount"></strong> / <span id="totalCount"></span></span></div>
+    <div class="wheel-stage">
+      <div class="pointer" id="pointer" aria-hidden="true"></div>
+      <div class="wheel-rim"><div id="wheel" class="wheel" aria-label="ルーレットの残り番号"></div></div>
+      <div class="wheel-center" aria-hidden="true">SEAT<span>DRAW</span></div>
+    </div>
+    <div class="play-actions"><button id="spinBtn" class="spin-btn" type="button">✦ ルーレットを回す</button><button id="resetBtn" class="reset-btn" type="button">↻ 最初から</button></div>
+    <p class="help" id="hint">ボタンを押すと、残っている番号から1つ選びます。</p>
+  </section>
+  <aside class="panel side">
+    <div><h2>今回決まった席 <span class="tag">RESULT</span></h2></div>
+    <div class="last" id="resultBox" aria-live="polite" aria-atomic="true"><span class="overline" id="resultHeading">READY TO DRAW</span><span class="selected placeholder" id="resultValue">？</span><span class="sub" id="resultSub">どの番号が出るかな？</span></div>
+    <div class="section"><h2>残っている番号 <span class="tag" id="remainingTag"></span></h2><div class="chips" id="remainingChips"></div></div>
+    <div class="divider"></div>
+    <div class="section"><h2>抽選履歴 <span class="tag" id="historyTag"></span></h2><div class="history" id="history"></div><p class="empty-message" id="historyEmpty">まだ抽選されていません。</p></div>
+    <div class="done" id="doneMsg">🎉 全員の座席が決まりました！</div>
+  </aside>
+</main>
+</div>
+<dialog class="winner-dialog" id="winnerDialog" aria-labelledby="winnerTitle" aria-describedby="winnerNumber">
+  <h2 id="winnerTitle"></h2>
+  <div class="winner-number" id="winnerNumber"><span id="winnerValue"></span><small>番</small></div>
+  <form method="dialog"><button class="reset-btn winner-close" type="submit" autofocus>閉じる</button></form>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const setupForm = document.getElementById('setupForm');
+  const participantCount = document.getElementById('participantCount');
+  const drawArea = document.getElementById('drawArea');
+  const backToDraw = document.getElementById('backToDraw');
+  const changeCount = document.getElementById('changeCount');
+  const totalCount = document.getElementById('totalCount');
+  const colors = ['#8161b5','#e3849c','#eeb079','#53b5bb','#6b9ac9','#c090d2','#df7f86','#d8ae70','#70aea6','#9294d8'];
+  const wheel = document.getElementById('wheel');
+  const spinBtn = document.getElementById('spinBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const pointer = document.getElementById('pointer');
+  const resultBox = document.getElementById('resultBox');
+  const resultValue = document.getElementById('resultValue');
+  const resultHeading = document.getElementById('resultHeading');
+  const resultSub = document.getElementById('resultSub');
+  const hint = document.getElementById('hint');
+  const remainingCount = document.getElementById('remainingCount');
+  const remainingTag = document.getElementById('remainingTag');
+  const remainingChips = document.getElementById('remainingChips');
+  const historyTag = document.getElementById('historyTag');
+  const historyEl = document.getElementById('history');
+  const historyEmpty = document.getElementById('historyEmpty');
+  const doneMsg = document.getElementById('doneMsg');
+  const winnerDialog = document.getElementById('winnerDialog');
+  const winnerTitle = document.getElementById('winnerTitle');
+  const winnerValue = document.getElementById('winnerValue');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let seatCount=0, remaining=[], history=[], spinning=false;
+
+  // Securely shuffled arrangement; the numbers are randomized anew on reset.
+  function randomInt(max){
+    if(window.crypto?.getRandomValues){const lim=Math.floor(4294967296/max)*max;const buf=new Uint32Array(1);let n;do{window.crypto.getRandomValues(buf);n=buf[0];}while(n>=lim);return n%max;}
+    return Math.floor(Math.random()*max);
+  }
+  function shuffle(values){const a=values.slice();for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function renderWheel(){
+    const n=remaining.length;
+    wheel.replaceChildren();
+    wheel.classList.toggle('empty',n===0);
+    if(!n){wheel.style.background='';wheel.setAttribute('aria-label','残りの番号はありません');return;}
+    const slice=360/n;
+    wheel.style.background=`conic-gradient(${remaining.map((v,i)=>`${colors[(v-1)%colors.length]} ${i*slice}deg ${(i+1)*slice}deg`).join(',')})`;
+    const radius=n>10 ? 40 : n>=9 ? 36 : 34;
+    if(n>10){
+      const labelSize=2*radius*Math.sin(Math.PI/n)*.84;
+      wheel.style.setProperty('--label-size',`${labelSize}%`);
+      wheel.style.setProperty('--label-font',`${labelSize*.58}cqw`);
+    }
+    remaining.forEach((v,i)=>{
+      const angle=(i+.5)*2*Math.PI/n;
+      const el=document.createElement('span');
+      el.className='slice-label'+(n>10?' dense':n>=9?' small':'');
+      el.textContent=String(v);
+      el.style.left=`${50+Math.sin(angle)*radius}%`;
+      el.style.top=`${50-Math.cos(angle)*radius}%`;
+      wheel.appendChild(el);
+    });
+    wheel.setAttribute('aria-label',`残っている番号: ${remaining.join('、')}`);
+  }
+  function renderLists(){
+    remainingCount.textContent=remaining.length;
+    remainingTag.textContent=`${remaining.length} SEATS`;
+    historyTag.textContent=`${history.length} / ${seatCount}`;
+    remainingChips.replaceChildren();
+    [...remaining].sort((a,b)=>a-b).forEach(v=>{const e=document.createElement('span');e.className='chip';e.textContent=v;remainingChips.append(e);});
+    if(!remaining.length){const e=document.createElement('span');e.className='empty-message';e.textContent='すべての番号が決まりました ✨';remainingChips.append(e);}
+    historyEl.replaceChildren();
+    history.forEach((v,i)=>{const el=document.createElement('div');el.className='history-item'+(i===history.length-1?' newest':'');const a=document.createElement('span');a.className='idx';a.textContent=`${i+1}人目`;const b=document.createElement('span');b.className='val';b.textContent=v;el.append(a,b);historyEl.append(el);});
+    historyEmpty.style.display=history.length?'none':'block';
+    doneMsg.classList.toggle('show',remaining.length===0);
+    spinBtn.disabled=spinning||remaining.length===0;
+    resetBtn.disabled=spinning;
+    changeCount.disabled=spinning;
+    spinBtn.textContent=remaining.length===0?'🎉 全員決定！':spinning?'✦ 抽選中…':'✦ ルーレットを回す';
+  }
+  function reset(){
+    if(spinning || winnerDialog.open)return;
+    remaining=shuffle(Array.from({length:seatCount},(_,i)=>i+1));history=[];
+    pointer.classList.remove('ticking');
+    wheel.style.setProperty('--wheel-angle','0deg');
+    renderWheel();renderLists();
+    resultHeading.textContent='READY TO DRAW';resultValue.textContent='？';resultValue.classList.add('placeholder');resultSub.textContent='どの番号が出るかな？';
+    hint.textContent='ボタンを押すと、残っている番号から1つ選びます。';resultBox.classList.remove('pulse');
+  }
+  function spin(){
+    if(spinning||winnerDialog.open||remaining.length===0)return;
+    spinning=true;renderLists();
+    if(!reducedMotion.matches)pointer.classList.add('ticking');
+    resultHeading.textContent='NOW SPINNING';resultValue.textContent='…';resultValue.classList.add('placeholder');resultSub.textContent='運命の番号を選んでいます';resultBox.classList.remove('pulse');
+    const n=remaining.length;
+    const idx=randomInt(n); // Every remaining seat has equal probability.
+    const slice=360/n;
+    const target=360*(5+randomInt(2))-(idx+.5)*slice;
+    const duration=reducedMotion.matches ? 0 : 2800;
+    const start=performance.now();
+    function animate(now){
+      const progress=duration ? Math.min((now-start)/duration,1) : 1;
+      const eased=1-(1-progress)**3;
+      // The wheel and labels use equal and opposite rotations from the same frame.
+      wheel.style.setProperty('--wheel-angle',`${target*eased}deg`);
+      if(progress<1){
+        requestAnimationFrame(animate);
+        return;
+      }
+      pointer.classList.remove('ticking');
+      const winner=remaining.splice(idx,1)[0];history.push(winner);
+      resultHeading.textContent=`${history.length}人目の座席`;resultValue.textContent=winner;resultValue.classList.remove('placeholder');resultSub.textContent=`🎉 ${winner}番に決定！`;
+      resultBox.classList.remove('pulse');void resultBox.offsetWidth;resultBox.classList.add('pulse');
+      renderLists();
+      winnerTitle.textContent=`${history.length}人目の座席`;
+      winnerValue.textContent=winner;
+      winnerDialog.showModal();
+      hint.textContent=remaining.length?'決まった番号はルーレットから消えました。次の人をどうぞ！':'抽選完了！「最初から」で新しくやり直せます。';
+    }
+    requestAnimationFrame(animate);
+  }
+  winnerDialog.addEventListener('close',()=>{
+    wheel.style.setProperty('--wheel-angle','0deg');
+    spinning=false;
+    renderWheel();
+    renderLists();
+    (spinBtn.d
