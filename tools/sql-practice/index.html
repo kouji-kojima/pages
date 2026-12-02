@@ -6,7 +6,7 @@
   <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
   <title>SQL練習室</title>
   <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <script src="app.js?v=orders" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -19,7 +19,7 @@
     <div class="intro">
       <div>
         <h1>SQL練習室<span>.</span></h1>
-        <p>架空の商談データで、検索・集計・更新を練習しよう。</p>
+        <p>架空の注文データで、検索・集計・更新を練習しよう。</p>
       </div>
       <div class="dialect">SQLite</div>
     </div>
@@ -61,23 +61,30 @@
         </section>
         <section class="card schema" aria-labelledby="schema-title">
           <div class="bar"><h2 id="schema-title">テーブル定義</h2></div>
+          <p>PK は主キー、FK は外部キーです。<code>ORDER</code> は SQL の予約語なので、SQL では <code>"ORDER"</code> と書きます。</p>
           <div class="schema-grid">
             <details open>
-              <summary><code>customers</code> <span>取引先</span></summary>
+              <summary><code>ORDER</code> <span>注文</span></summary>
               <dl>
-                <dt>id</dt><dd>取引先ID（主キー）</dd>
-                <dt>name</dt><dd>取引先名</dd>
-                <dt>region</dt><dd>地域</dd>
+                <dt>order_id</dt><dd>注文ID（PK）</dd>
+                <dt>customer_id</dt><dd>顧客ID（FK → CUSTOMER.customer_id）</dd>
+                <dt>product_id</dt><dd>商品ID（FK → PRODUCT.product_id）</dd>
+                <dt>quantity</dt><dd>数量</dd>
               </dl>
             </details>
             <details open>
-              <summary><code>opportunities</code> <span>商談</span></summary>
+              <summary><code>CUSTOMER</code> <span>顧客</span></summary>
               <dl>
-                <dt>id</dt><dd>商談ID（主キー）</dd>
-                <dt>customer_id</dt><dd>取引先ID（外部キー）</dd>
-                <dt>title</dt><dd>商談名</dd>
-                <dt>amount</dt><dd>金額（万円）</dd>
-                <dt>stage</dt><dd>商談フェーズ</dd>
+                <dt>customer_id</dt><dd>顧客ID（PK）</dd>
+                <dt>customer_name</dt><dd>顧客名</dd>
+              </dl>
+            </details>
+            <details open>
+              <summary><code>PRODUCT</code> <span>商品</span></summary>
+              <dl>
+                <dt>product_id</dt><dd>商品ID（PK）</dd>
+                <dt>product_name</dt><dd>商品名</dd>
+                <dt>price</dt><dd>単価（円）</dd>
               </dl>
             </details>
           </div>

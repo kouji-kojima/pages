@@ -1,75 +1,84 @@
 const lessons = [
   {
-    topic: 'SELECT', title: '全件を取得',
-    prompt: 'customers のすべての列と行を表示してください。',
-    hint: '* はすべての列を表します。FROM の後ろにテーブル名を書きます。',
-    starter: 'SELECT\nFROM customers;',
-    answer: 'SELECT *\nFROM customers;'
+    topic: "SELECT",
+    title: "顧客を全件表示する",
+    prompt: "CUSTOMER のすべての列と行を表示してください。",
+    hint: "* はすべての列を表します。FROM の後ろにテーブル名を書きます。",
+    starter: "SELECT\nFROM CUSTOMER;",
+    answer: "SELECT *\nFROM CUSTOMER;"
   },
   {
-    topic: 'WHERE', title: '条件で絞り込む',
-    prompt: 'opportunities から「受注」の商談を抽出し、title、amount の順に表示してください。',
-    hint: "WHERE stage = '受注' で条件を指定できます。文字列はシングルクォートで囲みます。",
-    starter: 'SELECT title, amount\nFROM opportunities\n',
-    answer: "SELECT title, amount\nFROM opportunities\nWHERE stage = '受注';"
+    topic: "WHERE",
+    title: "数量で注文を絞り込む",
+    prompt: "数量が5以上の注文の order_id と quantity を、この順番で表示してください。",
+    hint: "WHERE quantity >= 5 で絞り込めます。\"ORDER\" はダブルクォートで囲みます。",
+    starter: "SELECT order_id, quantity\nFROM \"ORDER\"\n",
+    answer: "SELECT order_id, quantity\nFROM \"ORDER\"\nWHERE quantity >= 5;"
   },
   {
-    topic: 'ORDER BY', title: '金額順に並べる',
-    prompt: 'opportunities の title と amount を金額の降順で表示してください。同額の場合は id の昇順に並べます。',
-    hint: 'ORDER BY に複数の列を指定すると、左から順に並べ替えの条件として使われます。',
-    starter: 'SELECT title, amount\nFROM opportunities\n',
-    answer: 'SELECT title, amount\nFROM opportunities\nORDER BY amount DESC, id ASC;',
+    topic: "ORDER BY",
+    title: "単価順に商品を並べる",
+    prompt: "商品名と単価を、単価の降順で表示してください。同額の場合は product_id の昇順に並べます。",
+    hint: "ORDER BY に複数の列を指定すると、左から順に並べ替えの条件として使われます。",
+    starter: "SELECT product_name, price\nFROM PRODUCT\n",
+    answer: "SELECT product_name, price\nFROM PRODUCT\nORDER BY price DESC, product_id ASC;",
     ordered: true
   },
   {
-    topic: 'JOIN', title: '商談に取引先名を付ける',
-    prompt: 'すべての商談について、取引先名（customers.name）と商談名（opportunities.title）をこの順番で表示してください。',
-    hint: 'JOIN の ON 句で customers.id と opportunities.customer_id を結びます。',
-    starter: 'SELECT\nFROM opportunities AS o\nJOIN customers AS c ON ',
-    answer: 'SELECT c.name, o.title\nFROM opportunities AS o\nJOIN customers AS c ON o.customer_id = c.id;'
+    topic: "JOIN",
+    title: "注文に顧客名と商品名を付ける",
+    prompt: "すべての注文について、顧客名、商品名、数量をこの順番で表示してください。",
+    hint: "ON 句で、注文と顧客を customer_id、注文と商品を product_id でそれぞれ結びます。",
+    starter: "SELECT\nFROM \"ORDER\" AS o\nJOIN CUSTOMER AS c ON \nJOIN PRODUCT AS p ON ",
+    answer: "SELECT c.customer_name, p.product_name, o.quantity\nFROM \"ORDER\" AS o\nJOIN CUSTOMER AS c ON o.customer_id = c.customer_id\nJOIN PRODUCT AS p ON o.product_id = p.product_id;"
   },
   {
-    topic: 'GROUP BY', title: '受注金額を集計する',
-    prompt: '受注した商談を取引先ごとに集計し、customer_id と amount の合計をこの順番で表示してください。',
-    hint: 'WHERE で「受注」を抽出し、GROUP BY customer_id と SUM(amount) を使います。',
-    starter: 'SELECT customer_id,\nFROM opportunities\n',
-    answer: "SELECT customer_id, SUM(amount) AS total_amount\nFROM opportunities\nWHERE stage = '受注'\nGROUP BY customer_id;"
+    topic: "GROUP BY",
+    title: "顧客別の注文金額を集計する",
+    prompt: "注文した顧客ごとに、顧客IDと注文金額の合計（単価 × 数量、円）を、この順番で表示してください。",
+    hint: "PRODUCT と JOIN し、SUM(p.price * o.quantity) と GROUP BY o.customer_id を使います。",
+    starter: "SELECT o.customer_id,\nFROM \"ORDER\" AS o\nJOIN PRODUCT AS p ON o.product_id = p.product_id\n",
+    answer: "SELECT o.customer_id, SUM(p.price * o.quantity) AS total_amount\nFROM \"ORDER\" AS o\nJOIN PRODUCT AS p ON o.product_id = p.product_id\nGROUP BY o.customer_id;"
   },
   {
-    topic: 'LEFT JOIN', title: '商談ゼロの取引先も出す',
-    prompt: 'すべての取引先について、取引先名と商談件数をこの順番で表示してください。商談がない取引先は 0 件と表示します。',
-    hint: 'customers を左に置き、COUNT(o.id) を使います。対応する商談がない行では o.id は NULL です。',
-    starter: 'SELECT c.name,\nFROM customers AS c\n',
-    answer: 'SELECT c.name, COUNT(o.id) AS opportunity_count\nFROM customers AS c\nLEFT JOIN opportunities AS o ON o.customer_id = c.id\nGROUP BY c.id, c.name;'
+    topic: "LEFT JOIN",
+    title: "注文ゼロの顧客も出す",
+    prompt: "すべての顧客について、顧客名と注文件数をこの順番で表示してください。注文がない顧客は0件と表示します。",
+    hint: "CUSTOMER を左に置き、COUNT(o.order_id) を使います。対応する注文がない行では o.order_id は NULL です。",
+    starter: "SELECT c.customer_name,\nFROM CUSTOMER AS c\n",
+    answer: "SELECT c.customer_name, COUNT(o.order_id) AS order_count\nFROM CUSTOMER AS c\nLEFT JOIN \"ORDER\" AS o ON c.customer_id = o.customer_id\nGROUP BY c.customer_id, c.customer_name;"
   },
   {
-    topic: 'INSERT', title: '新しい商談を登録する',
-    prompt: 'opportunities に ID 110、取引先ID 6、商談名「画像検査」、金額 240 万円、フェーズ「提案中」の商談を追加してください。',
-    hint: 'INSERT INTO の後にテーブル名と列名を書き、VALUES に同じ順番で値を指定します。',
-    starter: 'INSERT INTO opportunities (id, customer_id, title, amount, stage)\nVALUES (',
-    answer: "INSERT INTO opportunities (id, customer_id, title, amount, stage)\nVALUES (110, 6, '画像検査', 240, '提案中');",
+    topic: "INSERT",
+    title: "新しい注文を登録する",
+    prompt: "注文ID 110、顧客ID 6、商品ID 2、数量 2 の注文を追加してください。",
+    hint: "INSERT INTO の後にテーブル名と列名を書き、VALUES に同じ順番で値を指定します。顧客IDと商品IDはマスタに存在する必要があります。",
+    starter: "INSERT INTO \"ORDER\" (order_id, customer_id, product_id, quantity)\nVALUES (",
+    answer: "INSERT INTO \"ORDER\" (order_id, customer_id, product_id, quantity)\nVALUES (110, 6, 2, 2);",
     mutation: true
   },
   {
-    topic: 'UPDATE', title: '商談を受注に更新する',
-    prompt: '商談ID 105 のフェーズ（stage）を「受注」に更新してください。',
-    hint: 'SET で新しい値を指定し、WHERE で id = 105 に絞ります。',
-    starter: 'UPDATE opportunities\nSET ',
-    answer: "UPDATE opportunities\nSET stage = '受注'\nWHERE id = 105;",
+    topic: "UPDATE",
+    title: "注文の数量を変更する",
+    prompt: "注文ID 105 の数量を 8 に変更してください。",
+    hint: "SET に新しい数量を書き、WHERE order_id = 105 で更新対象を絞ります。",
+    starter: "UPDATE \"ORDER\"\nSET ",
+    answer: "UPDATE \"ORDER\"\nSET quantity = 8\nWHERE order_id = 105;",
     mutation: true
   },
   {
-    topic: 'DELETE', title: '指定された商談を削除する',
-    prompt: 'opportunities から商談ID 108 の行を削除してください。',
-    hint: 'DELETE FROM に続けて、WHERE id = 108 で対象を指定します。',
-    starter: 'DELETE FROM opportunities\n',
-    answer: 'DELETE FROM opportunities\nWHERE id = 108;',
+    topic: "DELETE",
+    title: "指定された注文を削除する",
+    prompt: "注文ID 108 の行を削除してください。",
+    hint: "DELETE FROM に続けて、WHERE order_id = 108 で対象を指定します。",
+    starter: "DELETE FROM \"ORDER\"\n",
+    answer: "DELETE FROM \"ORDER\"\nWHERE order_id = 108;",
     mutation: true
   }
 ];
-const free = { topic: 'フリー演習', title: '自由にSQLを試す', prompt: '練習用データに対して自由にSQLを実行できます。変更したデータはこの画面を開いている間保持されます。', starter: 'SELECT * FROM opportunities;' };
+const free = { topic: 'フリー演習', title: '自由にSQLを試す', prompt: '練習用データに対して自由にSQLを実行できます。変更したデータはこの画面を開いている間保持されます。', starter: 'SELECT * FROM "ORDER";' };
 const allLessons = [...lessons, free];
-const progressKey = 'sql-practice-progress-v1';
+const progressKey = 'sql-practice-order-progress-v1';
 const $ = id => document.getElementById(id);
 const editor = $('sql');
 const runButton = $('run');
@@ -151,7 +160,7 @@ function renderTables(tables, mutation) {
     wrapper.setAttribute('role', 'region');
     wrapper.setAttribute('aria-label', `結果 ${index + 1}`);
     const table = make('table');
-    table.append(make('caption', `${mutation ? '実行後の商談' : '結果 ' + (index + 1)} · ${rows.length} 行`));
+    table.append(make('caption', `${mutation ? '実行後の注文' : '結果 ' + (index + 1)} · ${rows.length} 行`));
     const headings = table.createTHead().insertRow();
     for (const name of columns) {
       const header = make('th', name);
@@ -187,7 +196,7 @@ function startWorker() {
   canRetry = false;
   controls();
   feedback('SQLiteを読み込んでいます…');
-  worker = new Worker('worker.js');
+  worker = new Worker('worker.js?v=orders');
   worker.onerror = () => workerFailed('SQLiteを読み込めませんでした。再読み込みしてください。');
   worker.onmessage = ({ data }) => {
     clearTimeout(timeout);

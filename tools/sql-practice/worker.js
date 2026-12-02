@@ -2,32 +2,33 @@ importScripts('vendor/sql-wasm.js');
 
 const seed = `
   PRAGMA foreign_keys = ON;
-  CREATE TABLE customers (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    region TEXT NOT NULL
+  CREATE TABLE CUSTOMER (
+    customer_id INTEGER PRIMARY KEY,
+    customer_name TEXT NOT NULL
   );
-  CREATE TABLE opportunities (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    title TEXT NOT NULL,
-    amount INTEGER NOT NULL CHECK (amount >= 0),
-    stage TEXT NOT NULL
+  CREATE TABLE PRODUCT (
+    product_id INTEGER PRIMARY KEY,
+    product_name TEXT NOT NULL,
+    price INTEGER NOT NULL CHECK (price >= 0)
   );
-  INSERT INTO customers VALUES
-    (1, '青葉製作所', '東日本'), (2, '桜電機', '東日本'),
-    (3, '若葉工業', '西日本'), (4, '南風設備', '西日本'),
-    (5, '白波商事', '西日本'), (6, 'ひかり化学', '東日本');
-  INSERT INTO opportunities VALUES
-    (101, 1, '設備監視', 480, '受注'),
-    (102, 1, '保守契約', 120, '提案中'),
-    (103, 2, '制御盤更新', 350, '受注'),
-    (104, 2, 'センサー導入', 150, '失注'),
-    (105, 3, 'ポンプ交換', 280, '提案中'),
-    (106, 3, '計測システム', 550, '提案中'),
-    (107, 4, '遠隔監視', 350, '受注'),
-    (108, 4, '点検サービス', 95, '失注'),
-    (109, 5, '部品の予備手配', 60, '提案中');
+  CREATE TABLE "ORDER" (
+    order_id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES CUSTOMER(customer_id),
+    product_id INTEGER NOT NULL REFERENCES PRODUCT(product_id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0)
+  );
+
+  INSERT INTO CUSTOMER (customer_id, customer_name) VALUES
+    (1, '青葉製作所'), (2, '桜電機'), (3, '若葉工業'),
+    (4, '南風設備'), (5, '白波商事'), (6, 'ひかり化学');
+  INSERT INTO PRODUCT (product_id, product_name, price) VALUES
+    (1, 'ノートPC', 120000), (2, 'モニター', 28000),
+    (3, 'キーボード', 6500), (4, 'マウス', 3500),
+    (5, 'USBハブ', 4800);
+  INSERT INTO "ORDER" (order_id, customer_id, product_id, quantity) VALUES
+    (101, 1, 1, 2), (102, 1, 2, 5), (103, 2, 2, 3),
+    (104, 2, 3, 10), (105, 3, 3, 4), (106, 3, 4, 10),
+    (107, 4, 1, 1), (108, 4, 4, 3), (109, 5, 5, 5);
 `;
 
 const rowLimit = 200;
@@ -74,8 +75,9 @@ function state(database) {
     WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name;
   `);
   const data = readStatements(database, `
-    SELECT * FROM customers ORDER BY id;
-    SELECT * FROM opportunities ORDER BY id;
+    SELECT * FROM CUSTOMER ORDER BY customer_id;
+    SELECT * FROM PRODUCT ORDER BY product_id;
+    SELECT * FROM "ORDER" ORDER BY order_id;
   `);
   return [...catalog, ...data];
 }
@@ -110,7 +112,7 @@ function checkLesson({ sql, answer, mutation, ordered }) {
     return {
       correct,
       tables: mutation
-        ? readStatements(database, 'SELECT * FROM opportunities ORDER BY id;')
+        ? readStatements(database, 'SELECT * FROM "ORDER" ORDER BY order_id;')
         : tables
     };
   } finally {
