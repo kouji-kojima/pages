@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SQL練習室や座席決めルーレットを使える便利ツール一覧。">
+  <title>便利ツール</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f6f3; color: #142723; font-family: system-ui, "Yu Gothic UI", Meiryo, sans-serif; }
+    main { width: min(850px, 100% - 36px); margin: 65px auto; }
+    h1 { margin: 0 0 24px; font-size: clamp(2rem, 7vw, 3.1rem); letter-spacing: -.04em; }
+    .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+    a { display: block; padding: 23px; text-decoration: none; color: inherit; border: 1px solid #d7e2db; border-radius: 13px; background: #fff; }
+    a:hover { border-color: #116345; background: #f9fffb; }
+    a:focus-visible { outline: 3px solid #116345; outline-offset: 3px; }
+    h2 { margin: 0 0 6px; color: #116345; font-size: 1.2rem; }
+    p { margin: 0; color: #4f655e; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>便利ツール</h1>
+    <div class="tools">
+      <a href="sql-practice/"><h2>SQL練習室</h2><p>架空の商談データを使って、SQLの検索・結合・更新を練習できます。</p></a>
+      <a href="the_seki.html"><h2>座席決めルーレット</h2><p>ルーレットを回して座席を決められます。</p></a>
+    </div>
+  </main>
+</body>
+</html>

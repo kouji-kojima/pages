@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
+  <title>SQL練習室</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="back" href="../">便利ツール一覧</a>
+      <div id="progress" class="progress" aria-live="polite"></div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>SQL練習室<span>.</span></h1>
+        <p>架空の商談データで、検索・集計・更新を練習しよう。</p>
+      </div>
+      <div class="dialect">SQLite</div>
+    </div>
+    <div class="layout">
+      <aside aria-label="練習問題">
+        <label class="mobile-label" for="lesson-select">練習問題</label>
+        <select id="lesson-select"></select>
+        <nav id="lessons" aria-label="問題一覧"></nav>
+      </aside>
+      <div class="workspace">
+        <section class="card task" aria-labelledby="lesson-title">
+          <div class="task-head">
+            <span id="topic" class="topic"></span>
+            <span id="completed" class="completed" hidden>クリア済み</span>
+          </div>
+          <h2 id="lesson-title"></h2>
+          <p id="prompt"></p>
+          <div id="help">
+            <details id="hint"><summary>ヒント</summary><p id="hint-text"></p></details>
+            <details id="answer"><summary>解答例</summary><pre id="answer-text"></pre><button type="button" id="use-answer" class="small">エディターに入れる</button></details>
+          </div>
+        </section>
+        <section class="card editor" aria-labelledby="sql-label">
+          <div class="bar">
+            <label id="sql-label" for="sql">SQLエディター</label>
+            <button type="button" id="restore" class="small">入力を戻す</button>
+          </div>
+          <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="shortcut"></textarea>
+          <div class="actions">
+            <button type="button" id="run" class="primary" disabled>SQLを実行</button>
+            <button type="button" id="reset-db" class="small" hidden>データを初期化</button>
+            <span id="shortcut">Ctrl / ⌘ + Enter</span>
+          </div>
+        </section>
+        <section class="card results" aria-labelledby="result-title">
+          <div class="bar"><h2 id="result-title">実行結果</h2><button type="button" id="next" class="small" hidden>次の問題へ</button></div>
+          <p id="feedback" class="feedback" role="status">SQLiteを読み込んでいます…</p>
+          <div id="results"></div>
+        </section>
+        <section class="card schema" aria-labelledby="schema-title">
+          <div class="bar"><h2 id="schema-title">テーブル定義</h2></div>
+          <div class="schema-grid">
+            <details open>
+              <summary><code>customers</code> <span>取引先</span></summary>
+              <dl>
+                <dt>id</dt><dd>取引先ID（主キー）</dd>
+                <dt>name</dt><dd>取引先名</dd>
+                <dt>region</dt><dd>地域</dd>
+              </dl>
+            </details>
+            <details open>
+              <summary><code>opportunities</code> <span>商談</span></summary>
+              <dl>
+                <dt>id</dt><dd>商談ID（主キー）</dd>
+                <dt>customer_id</dt><dd>取引先ID（外部キー）</dd>
+                <dt>title</dt><dd>商談名</dd>
+                <dt>amount</dt><dd>金額（万円）</dd>
+                <dt>stage</dt><dd>商談フェーズ</dd>
+              </dl>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
