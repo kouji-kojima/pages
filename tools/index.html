@@ -3,27 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="SQL練習室や座席決めルーレットを使える便利ツール一覧。">
+  <meta name="description" content="SQL練習室と座席決めルーレットをブラウザで使える便利ツール一覧。">
   <title>便利ツール</title>
   <style>
+    :root {
+      color-scheme: light;
+      --ink: #142723;
+      --muted: #4f645d;
+      --accent: #116345;
+      --line: #d8e4dc;
+      font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f3f6f3; color: #142723; font-family: system-ui, "Yu Gothic UI", Meiryo, sans-serif; }
-    main { width: min(850px, 100% - 36px); margin: 65px auto; }
-    h1 { margin: 0 0 24px; font-size: clamp(2rem, 7vw, 3.1rem); letter-spacing: -.04em; }
-    .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
-    a { display: block; padding: 23px; text-decoration: none; color: inherit; border: 1px solid #d7e2db; border-radius: 13px; background: #fff; }
-    a:hover { border-color: #116345; background: #f9fffb; }
-    a:focus-visible { outline: 3px solid #116345; outline-offset: 3px; }
-    h2 { margin: 0 0 6px; color: #116345; font-size: 1.2rem; }
-    p { margin: 0; color: #4f655e; line-height: 1.6; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: linear-gradient(160deg, #e5f1e9 0%, #f4f7f4 44rem);
+      min-height: 100vh;
+    }
+    main { width: min(960px, 100% - 48px); margin-inline: auto; padding: clamp(42px, 8vw, 84px) 0 52px; }
+    header { margin-bottom: 28px; }
+    h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 4rem); line-height: 1.15; letter-spacing: -.05em; }
+    header p { margin: 12px 0 0; color: var(--muted); font-size: 1rem; }
+    .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
+    .tool {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      color: inherit;
+      text-decoration: none;
+      box-shadow: 0 5px 20px #1427230c;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .tool:hover { border-color: var(--accent); box-shadow: 0 9px 25px #14272318; }
+    .tool:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+    .preview { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #e9f1ec; }
+    .tool-copy { flex: 1; padding: 19px 22px 22px; border-top: 1px solid var(--line); }
+    h2 { margin: 0 0 6px; color: var(--accent); font-size: 1.25rem; }
+    .tool:hover h2 { text-decoration: underline; text-underline-offset: .2em; }
+    .tool p { margin: 0; color: var(--muted); line-height: 1.6; }
+    @media (max-width: 480px) {
+      main { width: calc(100% - 32px); }
+      .tool-copy { padding: 16px 18px 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tool { transition: none; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>便利ツール</h1>
+    <header>
+      <h1>便利ツール</h1>
+      <p>ブラウザで使えるツールをまとめました。</p>
+    </header>
     <div class="tools">
-      <a href="sql-practice/"><h2>SQL練習室</h2><p>架空の注文データを使って、SQLの検索・結合・更新を練習できます。</p></a>
-      <a href="the_seki.html"><h2>座席決めルーレット</h2><p>ルーレットを回して座席を決められます。</p></a>
+      <a class="tool" href="sql-practice/">
+        <img class="preview" src="thumbnails/sql-practice.webp" width="768" height="432" alt="">
+        <div class="tool-copy">
+          <h2>SQL練習室</h2>
+          <p>架空の注文データで、SQLの検索・結合・更新を練習できます。</p>
+        </div>
+      </a>
+      <a class="tool" href="the_seki.html">
+        <img class="preview" src="thumbnails/seat-roulette.webp" width="768" height="432" alt="">
+        <div class="tool-copy">
+          <h2>座席決めルーレット</h2>
+          <p>人数を入力し、ルーレットで座席番号を1人ずつ抽選できます。</p>
+        </div>
+      </a>
     </div>
   </main>
 </body>
