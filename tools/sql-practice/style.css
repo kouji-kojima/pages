@@ -55,7 +55,7 @@ pre { margin: 8px 0; padding: 10px; background: var(--canvas); overflow: auto; f
 .bar, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 17px; }
 .bar { min-height: 47px; justify-content: space-between; }
 .bar h2, .bar label { margin: 0; font-weight: 700; font-size: .95rem; }
-textarea { display: block; width: 100%; border: 0; border-radius: 0; padding: 15px 18px; min-height: 136px; resize: vertical; background: #122522; color: #e9faf0; font: .95rem/1.65 ui-monospace, Consolas, monospace; tab-size: 2; }
+textarea { display: block; width: 100%; border: 0; border-radius: 0; padding: 15px 18px; min-height: 272px; resize: vertical; background: #122522; color: #e9faf0; font: .95rem/1.65 ui-monospace, Consolas, monospace; tab-size: 2; }
 textarea:focus-visible { outline-offset: -3px; }
 .primary, .small { border: 1px solid transparent; border-radius: 7px; padding: 7px 12px; font-weight: 700; font-size: .875rem; }
 .primary { color: white; background: var(--accent); min-height: 37px; }
