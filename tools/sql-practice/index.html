@@ -6,8 +6,8 @@
   <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
   <title>SQL練習室</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js?v=table-names" defer></script>
+  <link rel="stylesheet" href="style.css?v=oracle-search">
+  <script src="app.js?v=oracle-search" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -41,6 +41,10 @@
           <div id="help">
             <details id="hint"><summary>ヒント</summary><p id="hint-text"></p></details>
             <details id="answer"><summary>解答例</summary><pre id="answer-text"></pre><button type="button" id="use-answer" class="small">エディターに入れる</button></details>
+          </div>
+          <div id="oracle-examples" hidden>
+            <button type="button" class="small" id="oracle-functions">関数・DUALの例</button>
+            <button type="button" class="small" id="oracle-join">外部結合 (+) の例</button>
           </div>
         </section>
         <section class="card editor" aria-labelledby="sql-label">

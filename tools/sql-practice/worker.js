@@ -1,4 +1,4 @@
-importScripts('vendor/sql-wasm.js');
+importScripts('vendor/sql-wasm.js', 'oracle-sql.js?v=1');
 
 const seed = `
   PRAGMA foreign_keys = ON;
@@ -35,6 +35,7 @@ const rowLimit = 200;
 const resultLimit = 12;
 let SQL;
 let sandbox;
+let oracleSearch;
 let pristine;
 
 function createDatabase() {
@@ -135,6 +136,13 @@ self.onmessage = async ({ data }) => {
       sandbox.close();
       sandbox = createDatabase();
       self.postMessage({ reset: true });
+    } else if (data.oracle) {
+      const sql = translateOracleSelect(data.sql);
+      if (!oracleSearch) {
+        oracleSearch = createDatabase();
+        enableOracleSearch(oracleSearch);
+      }
+      self.postMessage({ tables: readStatements(oracleSearch, sql) });
     } else if (data.practice) {
       const tables = readStatements(sandbox, data.sql);
       self.postMessage({ tables });

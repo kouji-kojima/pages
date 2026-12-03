@@ -77,7 +77,22 @@ const lessons = [
   }
 ];
 const free = { topic: 'フリー演習', title: '自由にSQLを試す', prompt: '練習用データに対して自由にSQLを実行できます。変更したデータはこの画面を開いている間保持されます。', starter: 'SELECT * FROM TBL_ORDER;' };
-const allLessons = [...lessons, free];
+const oracleFunctions = `SELECT NVL(NULL, '未登録') AS customer_name,
+       DECODE(1, 1, '有効', '無効') AS status,
+       SYSDATE AS run_time
+FROM DUAL;`;
+const oracle = {
+  topic: 'Oracle構文',
+  title: 'Oracle構文で検索',
+  prompt: '初期データに対して SELECT を実行します。NVL、DECODE、SYSDATE（端末の現地時刻）、DUAL、2表間の外部結合 (+) に対応しています。SQLiteで動作する練習用の互換機能です。',
+  starter: `SELECT NVL(c.customer_name, '未登録') AS customer_name,
+       COUNT(o.order_id) AS order_count
+FROM MST_CUSTOMER c, TBL_ORDER o
+WHERE c.customer_id = o.customer_id(+)
+GROUP BY c.customer_name
+ORDER BY c.customer_name;`
+};
+const allLessons = [...lessons, free, oracle];
 const progressKey = 'sql-practice-order-progress-v1';
 const $ = id => document.getElementById(id);
 const editor = $('sql');
@@ -129,7 +144,8 @@ function selectLesson(index) {
   $('topic').textContent = lesson.topic;
   $('lesson-title').textContent = lesson.title;
   $('prompt').textContent = lesson.prompt;
-  $('help').hidden = lesson === free;
+  $('help').hidden = !lesson.answer;
+  $('oracle-examples').hidden = lesson !== oracle;
   $('hint').open = false;
   $('answer').open = false;
   $('hint-text').textContent = lesson.hint || '';
@@ -196,7 +212,7 @@ function startWorker() {
   canRetry = false;
   controls();
   feedback('SQLiteを読み込んでいます…');
-  worker = new Worker('worker.js?v=table-names');
+  worker = new Worker('worker.js?v=oracle-search');
   worker.onerror = () => workerFailed('SQLiteを読み込めませんでした。再読み込みしてください。');
   worker.onmessage = ({ data }) => {
     clearTimeout(timeout);
@@ -263,13 +279,13 @@ function run() {
     return;
   }
   const lesson = allLessons[current];
-  execute({ sql, practice: lesson === free, answer: lesson.answer, mutation: lesson.mutation, ordered: lesson.ordered });
+  execute({ sql, practice: lesson === free, oracle: lesson === oracle, answer: lesson.answer, mutation: lesson.mutation, ordered: lesson.ordered });
 }
 
 allLessons.forEach((lesson, index) => {
   const button = make('button');
   button.type = 'button';
-  const number = make('span', index === lessons.length ? '–' : String(index + 1).padStart(2, '0'), 'num');
+  const number = make('span', index < lessons.length ? String(index + 1).padStart(2, '0') : '–', 'num');
   number.setAttribute('aria-hidden', 'true');
   button.append(number, make('span', lesson.title), make('span', undefined, 'check'));
   button.addEventListener('click', () => { if (!busy || !ready) selectLesson(index); });
@@ -291,6 +307,16 @@ editor.addEventListener('keydown', event => {
 });
 $('use-answer').addEventListener('click', () => {
   editor.value = allLessons[current].answer;
+  drafts.set(current, editor.value);
+  editor.focus();
+});
+$('oracle-functions').addEventListener('click', () => {
+  editor.value = oracleFunctions;
+  drafts.set(current, editor.value);
+  editor.focus();
+});
+$('oracle-join').addEventListener('click', () => {
+  editor.value = oracle.starter;
   drafts.set(current, editor.value);
   editor.focus();
 });
