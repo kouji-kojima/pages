@@ -309,7 +309,10 @@ $('lesson-select').addEventListener('change', event => {
 });
 editor.addEventListener('input', () => drafts.set(current, editor.value));
 editor.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+  const runWithEnter = event.key === 'Enter' && (event.ctrlKey || event.metaKey);
+  const runWithAltE = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+    (event.code === 'KeyE' || event.key.toLowerCase() === 'e');
+  if (!event.isComposing && (runWithEnter || runWithAltE)) {
     event.preventDefault();
     if (!runButton.disabled) run();
   }
