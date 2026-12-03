@@ -65,6 +65,18 @@
     .copy-status{margin:.45rem 0 0;color:var(--muted);font-size:.875rem}
     .copy-status:empty{display:none}
     .copy-text{width:100%;min-height:5rem;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}
+    .seat-map{grid-column:1/-1;padding:clamp(16px,4vw,26px)}
+    .seat-map h2{margin:0;color:var(--text);font-size:1.15rem}
+    .seat-map p{margin:.5rem 0;color:var(--muted);line-height:1.6}
+    .seat-map-scroll{overflow-x:auto;padding:5px 0}
+    .seat-board{display:grid;gap:8px;width:max-content;min-width:min(100%,24rem);margin:auto;padding:4px}
+    .seat-row{display:flex;justify-content:center;gap:6px}
+    .seat-place{display:grid;place-content:center;min-width:52px;min-height:50px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;font-weight:800;cursor:pointer}
+    .seat-place:hover,.seat-place[aria-pressed="true"]{border-color:var(--gold)}
+    .seat-place[data-start]{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+    .seat-place[data-assigned]{background:#392d51}
+    .seat-place small{color:var(--muted);font-size:.68rem;font-weight:600}
+    .seat-table{padding:12px 20px;border:1px solid #ffe9ae40;border-radius:14px;background:linear-gradient(115deg,#4a393e,#332d48);text-align:center;color:var(--gold);font-size:.875rem}
   </style>
 </head>
 <body>
@@ -107,6 +119,17 @@
     </div>
     <div class="done" id="doneMsg">🎉 全員の座席が決まりました！</div>
   </aside>
+  <section class="panel seat-map" aria-labelledby="seatMapTitle">
+    <h2 id="seatMapTitle" tabindex="-1">座席表</h2>
+    <p id="seatMapHelp" role="status"></p>
+    <div class="seat-map-scroll">
+      <div class="seat-board">
+        <div class="seat-row" id="upperSeats" role="group" aria-label="テーブルの上側"></div>
+        <div class="seat-table">テーブル · 時計回り ↻</div>
+        <div class="seat-row" id="lowerSeats" role="group" aria-label="テーブルの下側"></div>
+      </div>
+    </div>
+  </section>
 </main>
 <footer class="tools-footer">
   <a class="back-link" href="./">便利ツール一覧</a>
@@ -115,7 +138,10 @@
 <dialog class="winner-dialog" id="winnerDialog" aria-labelledby="winnerTitle" aria-describedby="winnerNumber">
   <h2 id="winnerTitle"></h2>
   <div class="winner-number" id="winnerNumber"><span id="winnerValue"></span><small>番</small></div>
-  <form method="dialog"><button class="reset-btn winner-close" type="submit" autofocus>閉じる</button></form>
+  <form method="dialog">
+    <button class="reset-btn winner-close" id="chooseFirstSeat" type="submit" value="seat-map" hidden>座った場所を選ぶ</button>
+    <button class="reset-btn winner-close" type="submit" value="close" autofocus>閉じる</button>
+  </form>
 </dialog>
 <script>
 (() => {
@@ -150,13 +176,19 @@
   const winnerDialog = document.getElementById('winnerDialog');
   const winnerTitle = document.getElementById('winnerTitle');
   const winnerValue = document.getElementById('winnerValue');
+  const chooseFirstSeat = document.getElementById('chooseFirstSeat');
+  const seatMapTitle = document.getElementById('seatMapTitle');
+  const seatMapHelp = document.getElementById('seatMapHelp');
+  const upperSeats = document.getElementById('upperSeats');
+  const lowerSeats = document.getElementById('lowerSeats');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const storageKey = 'seat-roulette-draw-v1';
   let seatCount=0, remaining=[], history=[], spinning=false;
+  let seatOne = null;
 
   function saveDraw() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ seatCount, remaining, history }));
+      localStorage.setItem(storageKey, JSON.stringify({ seatCount, remaining, history, seatOne }));
     } catch {
       // The draw can still continue when browser storage is unavailable.
     }
@@ -170,16 +202,74 @@
       if (numbers.length !== saved.seatCount || new Set(numbers).size !== saved.seatCount ||
           !numbers.every(number => Number.isInteger(number) && number >= 1 && number <= saved.seatCount)) return;
       ({ seatCount, remaining, history } = saved);
+      if (Number.isInteger(saved.seatOne) && saved.seatOne >= 0 && saved.seatOne < seatCount) {
+        seatOne = saved.seatOne;
+      }
       participantCount.value = seatCount;
       totalCount.textContent = seatCount;
       showDraw();
       renderWheel();
       renderLists();
+      renderSeatMap();
       if (history.length) showWinner(history.at(-1));
       hint.textContent = remaining.length ? '前回の抽選を再開しました。残りの番号から抽選できます。' : '前回の抽選結果を復元しました。';
     } catch {
       // An unavailable or unreadable save leaves the setup screen open.
     }
+  }
+  function clockwiseIndex(index) {
+    return (index + seatCount) % seatCount;
+  }
+  function renderSeatMap() {
+    const topCount = Math.ceil(seatCount / 2);
+    const first = history[0];
+    const clickNumber = first ?? 1;
+    const anchor = seatOne === null ? null : clockwiseIndex(seatOne + clickNumber - 1);
+    const currentSeat = history.at(-1);
+    if (seatOne === null) {
+      seatMapHelp.textContent = first
+        ? '1人目は ' + first + '番です。実際に座った場所を座席表で選ぶと、1番の位置を逆算します。'
+        : '先に1番の位置を決める場合は席を選んでください。最初の抽選後に、1人目が座った場所から逆算することもできます。';
+    } else {
+      seatMapHelp.textContent = first
+        ? '1人目の ' + first + '番を基準に番号を表示中です。場所を直す場合は、1人目が座った席を選び直せます。'
+        : '選んだ席が1番です。時計回りに番号を振りました。';
+    }
+    function renderRow(row, count, isUpper) {
+      row.replaceChildren();
+      row.hidden = count === 0;
+      for (let i = 0; i < count; i++) {
+        // The near row reads right to left when walking clockwise around the table.
+        const place = isUpper ? i : seatCount - 1 - i;
+        const number = seatOne === null ? null : clockwiseIndex(place - seatOne) + 1;
+        const person = number === null ? 0 : history.indexOf(number) + 1;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'seat-place';
+        button.dataset.place = place;
+        button.disabled = spinning;
+        button.setAttribute('aria-pressed', String(place === anchor));
+        button.setAttribute('aria-label', (isUpper ? '上側' : '下側') + 'の左から' + (i + 1) + '席目' +
+          (number === null ? '' : '、' + number + '番') + (person ? '、' + person + '人目' : ''));
+        button.textContent = number === null ? '–' : number + '番';
+        if (place === seatOne) button.dataset.start = '';
+        if (person) {
+          const label = document.createElement('small');
+          label.textContent = person + '人目';
+          if (number === currentSeat) button.dataset.assigned = '';
+          button.append(label);
+        }
+        button.addEventListener('click', () => {
+          seatOne = clockwiseIndex(place - (history[0] ?? 1) + 1);
+          saveDraw();
+          renderSeatMap();
+          row.querySelector('[data-place="' + place + '"]').focus({ preventScroll: true });
+        });
+        row.append(button);
+      }
+    }
+    renderRow(upperSeats, topCount, true);
+    renderRow(lowerSeats, seatCount - topCount, false);
   }
   function showWinner(winner) {
     resultHeading.textContent = history.length + '人目の座席';
@@ -245,17 +335,20 @@
   function reset(){
     if(spinning || winnerDialog.open)return;
     remaining=shuffle(Array.from({length:seatCount},(_,i)=>i+1));history=[];
+    seatOne = null;
     saveDraw();
     clearCopy();
     pointer.classList.remove('ticking');
     wheel.style.setProperty('--wheel-angle','0deg');
     renderWheel();renderLists();
+    renderSeatMap();
     resultHeading.textContent='READY TO DRAW';resultValue.textContent='？';resultValue.classList.add('placeholder');resultSub.textContent='どの番号が出るかな？';
     hint.textContent='ボタンを押すと、残っている番号から1つ選びます。';resultBox.classList.remove('pulse');
   }
   function spin(){
     if(spinning||winnerDialog.open||remaining.length===0)return;
     spinning=true;renderLists();
+    renderSeatMap();
     clearCopy();
     if(!reducedMotion.matches)pointer.classList.add('ticking');
     resultHeading.textContent='NOW SPINNING';resultValue.textContent='…';resultValue.classList.add('placeholder');resultSub.textContent='運命の番号を選んでいます';resultBox.classList.remove('pulse');
@@ -282,6 +375,8 @@
       renderLists();
       winnerTitle.textContent=`${history.length}人目の座席`;
       winnerValue.textContent=winner;
+      winnerDialog.returnValue = '';
+      chooseFirstSeat.hidden = history.length !== 1 || seatOne !== null;
       winnerDialog.showModal();
       hint.textContent=remaining.length?'決まった番号はルーレットから消えました。次の人をどうぞ！':'抽選完了！「最初から」で新しくやり直せます。';
     }
@@ -292,7 +387,12 @@
     spinning=false;
     renderWheel();
     renderLists();
-    (spinBtn.disabled ? resetBtn : spinBtn).focus();
+    renderSeatMap();
+    if (winnerDialog.returnValue === 'seat-map') {
+      seatMapTitle.focus();
+    } else {
+      (spinBtn.disabled ? resetBtn : spinBtn).focus();
+    }
   });
   function showDraw(){
     setupForm.hidden=true;
