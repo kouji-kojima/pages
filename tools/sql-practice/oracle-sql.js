@@ -51,7 +51,7 @@ function rewriteOracleOuterJoin(sql, tokens, markers) {
   if (from < 0 || where <= from) throw unsupported;
 
   const tail = tokens.findIndex((token, index) => index > where && token.depth === 0 &&
-    ['GROUP', 'HAVING', 'ORDER', 'LIMIT', 'WINDOW', 'UNION', 'INTERSECT', 'EXCEPT', ';'].includes(token.word));
+    ['GROUP', 'HAVING', 'ORDER', 'LIMIT', 'OFFSET', 'FETCH', 'FOR', 'WINDOW', 'UNION', 'INTERSECT', 'EXCEPT', ';'].includes(token.word));
   const end = tail < 0 ? tokens.length : tail;
   const tableGroups = splitOracleTokens(tokens.slice(from + 1, where), ',');
   const conditions = tokens.slice(where + 1, end);

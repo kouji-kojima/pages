@@ -111,6 +111,7 @@ textarea:focus-visible { outline-offset: -3px; }
 .small { color: var(--accent); background: var(--canvas); border-color: var(--line); }
 .small:hover { background: var(--accent-soft); }
 #shortcut { margin-left: auto; color: var(--muted); font: .77rem ui-monospace, Consolas, monospace; }
+.rewrite-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 17px 12px; padding: 8px 10px; border-radius: 6px; color: var(--muted); background: var(--canvas); font-size: .875rem; }
 .feedback { margin: 0 17px 12px; padding: 8px 10px; border-radius: 6px; background: var(--canvas); color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
 .feedback[data-state="correct"] { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .feedback[data-state="error"] { color: #8f211a; background: #fff1ee; }

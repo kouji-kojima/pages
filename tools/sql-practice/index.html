@@ -6,11 +6,11 @@
   <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
   <title>SQL練習室</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png">
-  <link rel="stylesheet" href="style.css?v=oracle-lessons">
+  <link rel="stylesheet" href="style.css?v=sql-rewrite">
   <script src="sql-tokens.js?v=1" defer></script>
   <script src="sql-completion.js?v=4" defer></script>
   <script src="lessons.js?v=1" defer></script>
-  <script src="app.js?v=oracle-lessons" defer></script>
+  <script src="app.js?v=sql-rewrite" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -63,8 +63,16 @@
           </div>
           <div class="actions">
             <button type="button" id="run" class="primary" disabled>SQLを実行</button>
+            <button type="button" class="small" data-sql-rewrite="format" disabled>SQL整形</button>
+            <button type="button" class="small" data-sql-rewrite="oracle" disabled>Oracle形式</button>
+            <button type="button" class="small" data-sql-rewrite="standard" disabled>標準SQL形式</button>
+            <button type="button" class="small" data-sql-rewrite="improve" disabled>SQL改善</button>
             <button type="button" id="reset-db" class="small" hidden>データを初期化</button>
             <span id="shortcut">Ctrl / ⌘ + Enter、Alt + E</span>
+          </div>
+          <div id="rewrite-status" class="rewrite-status" hidden>
+            <span id="rewrite-message" role="status"></span>
+            <button type="button" id="undo-rewrite" class="small" hidden>書き換え前に戻す</button>
           </div>
         </section>
         <section class="card results" aria-labelledby="result-title">

@@ -20,6 +20,7 @@ const progressKey = 'sql-practice-order-progress-v1';
 const $ = id => document.getElementById(id);
 const editor = $('sql');
 const runButton = $('run');
+const rewriteButtons = [...document.querySelectorAll('[data-sql-rewrite]')];
 const practiceSchema = new Map(Array.from(document.querySelectorAll('.schema-grid details'), table => [
   table.querySelector('summary code').textContent.trim().toUpperCase(),
   Array.from(table.querySelectorAll('dt'), column => column.textContent.trim())
@@ -42,6 +43,7 @@ let timeout;
 let ready = false;
 let busy = true;
 let canRetry = false;
+let rewriteUndo;
 
 function feedback(message, state = '') {
   $('feedback').textContent = message;
@@ -52,6 +54,14 @@ function controls() {
   runButton.disabled = busy || (!ready && !canRetry);
   runButton.textContent = canRetry ? 'SQLiteを再読み込み' : 'SQLを実行';
   $('reset-db').disabled = busy || !ready;
+  for (const button of rewriteButtons) button.disabled = busy || !ready;
+}
+
+function rewriteFeedback(message = '', undo) {
+  rewriteUndo = undo;
+  $('rewrite-status').hidden = !message;
+  $('rewrite-message').textContent = message;
+  $('undo-rewrite').hidden = !undo;
 }
 
 function updateProgress() {
@@ -70,6 +80,7 @@ function updateProgress() {
 
 function selectLesson(index) {
   closeSqlCompletion();
+  rewriteFeedback();
   current = index;
   const lesson = allLessons[index];
   $('lesson-select').value = index;
@@ -144,7 +155,7 @@ function startWorker() {
   canRetry = false;
   controls();
   feedback('SQLiteを読み込んでいます…');
-  worker = new Worker('worker.js?v=oracle-lessons');
+  worker = new Worker('worker.js?v=sql-rewrite');
   worker.onerror = () => workerFailed('SQLiteを読み込めませんでした。再読み込みしてください。');
   worker.onmessage = ({ data }) => {
     clearTimeout(timeout);
@@ -157,6 +168,10 @@ function startWorker() {
     controls();
     if (data.ready) {
       feedback('SQLを入力して実行してください。');
+      return;
+    }
+    if (data.rewrite) {
+      applyRewrite(data.rewrite);
       return;
     }
     if (data.error) {
@@ -186,6 +201,46 @@ function startWorker() {
   };
   timeout = setTimeout(() => workerFailed('SQLiteの読み込みがタイムアウトしました。再読み込みしてください。'), 15000);
   worker.postMessage({ action: 'start' });
+}
+
+function applyRewrite({ source, sql, changes, notes, mode, error }) {
+  if (editor.value !== source) {
+    rewriteFeedback('編集中のSQLを優先しました。書き換える場合は、ボタンを押し直してください。');
+    return;
+  }
+  if (error) {
+    rewriteFeedback('SQLを書き換えられませんでした。' + error);
+    return;
+  }
+  const changed = sql !== source;
+  if (changed) {
+    editor.value = sql;
+    drafts.set(current, sql);
+    editor.focus();
+  }
+  const result = changes.length ? changes.join('、') + '。' :
+    mode === 'format' ? (changed ? 'SQLを整形しました。' : '整形による変更はありません。') :
+      (changed ? '対応する変換はありませんでした。書式を整えました。' : '対応する変換はありませんでした。');
+  rewriteFeedback(result + (notes.length ? ' ' + notes.join('。') + '。' : ''), changed ? { source, sql } : undefined);
+}
+
+function rewriteEditor(mode) {
+  if (busy || !ready) return;
+  const sql = editor.value;
+  if (!sql.trim()) {
+    rewriteFeedback('SQLを入力してください。');
+    editor.focus();
+    return;
+  }
+  closeSqlCompletion();
+  busy = true;
+  controls();
+  rewriteFeedback('SQLを書き換えています…');
+  timeout = setTimeout(() => {
+    rewriteFeedback('SQLの書き換えがタイムアウトしました。');
+    workerFailed('SQLiteを再読み込みしてください。');
+  }, 10000);
+  worker.postMessage({ action: 'rewrite', sql, mode, practice: allLessons[current] === free });
 }
 
 function execute(action) {
@@ -235,7 +290,10 @@ $('lesson-select').addEventListener('change', event => {
   if (!busy || !ready) selectLesson(Number(event.target.value));
   else event.target.value = current;
 });
-editor.addEventListener('input', () => drafts.set(current, editor.value));
+editor.addEventListener('input', () => {
+  drafts.set(current, editor.value);
+  rewriteFeedback();
+});
 editor.addEventListener('keydown', event => {
   const runWithEnter = event.key === 'Enter' && (event.ctrlKey || event.metaKey);
   const runWithAltE = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
@@ -246,21 +304,25 @@ editor.addEventListener('keydown', event => {
   }
 });
 $('use-answer').addEventListener('click', () => {
+  rewriteFeedback();
   editor.value = allLessons[current].answer;
   drafts.set(current, editor.value);
   editor.focus();
 });
 $('oracle-functions').addEventListener('click', () => {
+  rewriteFeedback();
   editor.value = oracleFunctions;
   drafts.set(current, editor.value);
   editor.focus();
 });
 $('oracle-join').addEventListener('click', () => {
+  rewriteFeedback();
   editor.value = oracle.starter;
   drafts.set(current, editor.value);
   editor.focus();
 });
 $('restore').addEventListener('click', () => {
+  rewriteFeedback();
   drafts.delete(current);
   editor.value = allLessons[current].starter;
   editor.focus();
@@ -270,6 +332,16 @@ $('next').addEventListener('click', () => {
   editor.focus();
 });
 $('reset-db').addEventListener('click', () => execute({ action: 'reset' }));
+for (const button of rewriteButtons) {
+  button.addEventListener('click', () => rewriteEditor(button.dataset.sqlRewrite));
+}
+$('undo-rewrite').addEventListener('click', () => {
+  if (!rewriteUndo || editor.value !== rewriteUndo.sql) return;
+  editor.value = rewriteUndo.source;
+  drafts.set(current, editor.value);
+  rewriteFeedback('書き換え前のSQLに戻しました。');
+  editor.focus();
+});
 runButton.addEventListener('click', run);
 selectLesson(current);
 startWorker();

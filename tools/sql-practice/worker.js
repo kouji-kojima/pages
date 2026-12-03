@@ -1,4 +1,4 @@
-importScripts('vendor/sql-wasm.js', 'sql-tokens.js?v=1', 'oracle-sql.js?v=3', 'oracle-practice.js?v=1');
+importScripts('vendor/sql-wasm.js', 'sql-tokens.js?v=1', 'oracle-sql.js?v=4', 'oracle-practice.js?v=1', 'sql-rewrite.js?v=1');
 
 const seed = `
   PRAGMA foreign_keys = ON;
@@ -146,6 +146,17 @@ self.onmessage = async ({ data }) => {
       sandbox.close();
       sandbox = createDatabase();
       self.postMessage({ reset: true });
+    } else if (data.action === 'rewrite') {
+      const source = data.sql;
+      const database = data.practice ? sandbox : createDatabase();
+      try {
+        if (!self.sqlFormatter) importScripts('vendor/sql-formatter-15.10.0.js');
+        self.postMessage({ rewrite: { source, mode: data.mode, ...rewriteEditorSql(database, source, data.mode) } });
+      } catch (error) {
+        self.postMessage({ rewrite: { source, error: error.message || String(error) } });
+      } finally {
+        if (!data.practice) database.close();
+      }
     } else if (data.oracle) {
       const sql = translateOracleSelect(data.sql);
       if (!oracleSearch) {
@@ -155,7 +166,7 @@ self.onmessage = async ({ data }) => {
       }
       self.postMessage({ tables: readStatements(oracleSearch, sql) });
     } else if (data.practice) {
-      const tables = readStatements(sandbox, data.sql);
+      const tables = readStatements(sandbox, translateFreeRowLimits(data.sql));
       self.postMessage({ tables });
     } else {
       self.postMessage(checkLesson(data));
