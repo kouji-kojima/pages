@@ -7,7 +7,7 @@
   <title>SQL練習室</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png">
   <link rel="stylesheet" href="style.css">
-  <script src="app.js?v=orders" defer></script>
+  <script src="app.js?v=table-names" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -62,26 +62,26 @@
         </section>
         <section class="card schema" aria-labelledby="schema-title">
           <div class="bar"><h2 id="schema-title">テーブル定義</h2></div>
-          <p>PK は主キー、FK は外部キーです。<code>ORDER</code> は SQL の予約語なので、SQL では <code>"ORDER"</code> と書きます。</p>
+          <p>PK は主キー、FK は外部キーです。</p>
           <div class="schema-grid">
             <details open>
-              <summary><code>ORDER</code> <span>注文</span></summary>
+              <summary><code>TBL_ORDER</code> <span>注文</span></summary>
               <dl>
                 <dt>order_id</dt><dd>注文ID（PK）</dd>
-                <dt>customer_id</dt><dd>顧客ID（FK → CUSTOMER.customer_id）</dd>
-                <dt>product_id</dt><dd>商品ID（FK → PRODUCT.product_id）</dd>
+                <dt>customer_id</dt><dd>顧客ID（FK → MST_CUSTOMER.customer_id）</dd>
+                <dt>product_id</dt><dd>商品ID（FK → MST_PRODUCT.product_id）</dd>
                 <dt>quantity</dt><dd>数量</dd>
               </dl>
             </details>
             <details open>
-              <summary><code>CUSTOMER</code> <span>顧客</span></summary>
+              <summary><code>MST_CUSTOMER</code> <span>顧客</span></summary>
               <dl>
                 <dt>customer_id</dt><dd>顧客ID（PK）</dd>
                 <dt>customer_name</dt><dd>顧客名</dd>
               </dl>
             </details>
             <details open>
-              <summary><code>PRODUCT</code> <span>商品</span></summary>
+              <summary><code>MST_PRODUCT</code> <span>商品</span></summary>
               <dl>
                 <dt>product_id</dt><dd>商品ID（PK）</dd>
                 <dt>product_name</dt><dd>商品名</dd>

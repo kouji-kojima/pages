@@ -2,30 +2,30 @@ importScripts('vendor/sql-wasm.js');
 
 const seed = `
   PRAGMA foreign_keys = ON;
-  CREATE TABLE CUSTOMER (
+  CREATE TABLE MST_CUSTOMER (
     customer_id INTEGER PRIMARY KEY,
     customer_name TEXT NOT NULL
   );
-  CREATE TABLE PRODUCT (
+  CREATE TABLE MST_PRODUCT (
     product_id INTEGER PRIMARY KEY,
     product_name TEXT NOT NULL,
     price INTEGER NOT NULL CHECK (price >= 0)
   );
-  CREATE TABLE "ORDER" (
+  CREATE TABLE TBL_ORDER (
     order_id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES CUSTOMER(customer_id),
-    product_id INTEGER NOT NULL REFERENCES PRODUCT(product_id),
+    customer_id INTEGER NOT NULL REFERENCES MST_CUSTOMER(customer_id),
+    product_id INTEGER NOT NULL REFERENCES MST_PRODUCT(product_id),
     quantity INTEGER NOT NULL CHECK (quantity > 0)
   );
 
-  INSERT INTO CUSTOMER (customer_id, customer_name) VALUES
+  INSERT INTO MST_CUSTOMER (customer_id, customer_name) VALUES
     (1, '青葉製作所'), (2, '桜電機'), (3, '若葉工業'),
     (4, '南風設備'), (5, '白波商事'), (6, 'ひかり化学');
-  INSERT INTO PRODUCT (product_id, product_name, price) VALUES
+  INSERT INTO MST_PRODUCT (product_id, product_name, price) VALUES
     (1, 'ノートPC', 120000), (2, 'モニター', 28000),
     (3, 'キーボード', 6500), (4, 'マウス', 3500),
     (5, 'USBハブ', 4800);
-  INSERT INTO "ORDER" (order_id, customer_id, product_id, quantity) VALUES
+  INSERT INTO TBL_ORDER (order_id, customer_id, product_id, quantity) VALUES
     (101, 1, 1, 2), (102, 1, 2, 5), (103, 2, 2, 3),
     (104, 2, 3, 10), (105, 3, 3, 4), (106, 3, 4, 10),
     (107, 4, 1, 1), (108, 4, 4, 3), (109, 5, 5, 5);
@@ -75,9 +75,9 @@ function state(database) {
     WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name;
   `);
   const data = readStatements(database, `
-    SELECT * FROM CUSTOMER ORDER BY customer_id;
-    SELECT * FROM PRODUCT ORDER BY product_id;
-    SELECT * FROM "ORDER" ORDER BY order_id;
+    SELECT * FROM MST_CUSTOMER ORDER BY customer_id;
+    SELECT * FROM MST_PRODUCT ORDER BY product_id;
+    SELECT * FROM TBL_ORDER ORDER BY order_id;
   `);
   return [...catalog, ...data];
 }
@@ -112,7 +112,7 @@ function checkLesson({ sql, answer, mutation, ordered }) {
     return {
       correct,
       tables: mutation
-        ? readStatements(database, 'SELECT * FROM "ORDER" ORDER BY order_id;')
+        ? readStatements(database, 'SELECT * FROM TBL_ORDER ORDER BY order_id;')
         : tables
     };
   } finally {
