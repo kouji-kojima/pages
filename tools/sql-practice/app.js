@@ -93,6 +93,7 @@ GROUP BY c.customer_name
 ORDER BY c.customer_name;`
 };
 const allLessons = [...lessons, free, oracle];
+const menuOrder = [allLessons.indexOf(free), allLessons.indexOf(oracle), ...lessons.keys()];
 const progressKey = 'sql-practice-order-progress-v1';
 const $ = id => document.getElementById(id);
 const editor = $('sql');
@@ -134,12 +135,13 @@ function controls() {
 function updateProgress() {
   $('progress').textContent = `${cleared.size} / ${lessons.length} 問クリア`;
   $('completed').hidden = !cleared.has(current);
-  for (const [index, button] of Array.from($('lessons').children).entries()) {
+  for (const [position, index] of menuOrder.entries()) {
+    const button = $('lessons').children[position];
     button.setAttribute('aria-current', String(index === current));
     const check = button.querySelector('.check');
     check.textContent = cleared.has(index) ? '✓' : '';
     check.setAttribute('aria-label', cleared.has(index) ? 'クリア済み' : '');
-    $('lesson-select').options[index].textContent =
+    $('lesson-select').options[position].textContent =
       `${index < lessons.length ? index + 1 + '. ' : ''}${allLessons[index].title}${cleared.has(index) ? ' ✓' : ''}`;
   }
 }
@@ -291,7 +293,8 @@ function run() {
   execute({ sql, practice: lesson === free, oracle: lesson === oracle, answer: lesson.answer, mutation: lesson.mutation, ordered: lesson.ordered });
 }
 
-allLessons.forEach((lesson, index) => {
+menuOrder.forEach(index => {
+  const lesson = allLessons[index];
   const button = make('button');
   button.type = 'button';
   const number = make('span', index < lessons.length ? String(index + 1).padStart(2, '0') : '–', 'num');
