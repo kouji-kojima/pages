@@ -22,8 +22,8 @@ function oracleDecode(value, ...choices) {
   return convert(fallback, resultType);
 }
 
-function enableOracleSearch(database) {
-  database.run("CREATE TEMP VIEW DUAL AS SELECT 'X' AS DUMMY; PRAGMA query_only = ON;");
+function enableOracleSyntax(database) {
+  database.run("CREATE TEMP VIEW DUAL AS SELECT 'X' AS DUMMY;");
   database.create_function('NVL', (value, fallback) => oracleNull(value) ?? oracleNull(fallback));
   // sql.js forwards the callback's arity to SQLite. SQLite uses -1 for variadic functions.
   Object.defineProperty(oracleDecode, 'length', { value: -1 });
@@ -104,11 +104,33 @@ function rewriteOracleOuterJoin(sql, tokens, markers) {
     (tail < 0 ? '' : sql.slice(tokens[tail].start));
 }
 
-function translateOracleSelect(sql) {
+function oracleSelectSuffix(tokens) {
+  const top = tokens.filter(token => token.depth === 0 && token.word !== ';');
+  const start = top.findIndex((token, index) =>
+    (token.word === 'FOR' && top[index + 1]?.word === 'UPDATE') ||
+    (token.word === 'FETCH' && ['FIRST', 'NEXT'].includes(top[index + 1]?.word)) ||
+    (token.word === 'OFFSET' && /\d/.test(top[index + 1]?.word ?? '') && /^ROWS?$/.test(top[index + 2]?.word ?? '')));
+  if (start < 0) return null;
+  const clause = top.slice(start).map(token => token.word).join(' ');
+  if (/^FOR UPDATE(?: NOWAIT| WAIT \d+| SKIP LOCKED)?$/.test(clause)) {
+    return { kind: 'FOR UPDATE', start: top[start].start, replacement: '' };
+  }
+  const fetch = /^(?:OFFSET (\d+) ROWS? )?FETCH (?:FIRST|NEXT)(?: (\d+))? ROWS? ONLY$/.exec(clause);
+  if (!fetch) throw new Error('対応している末尾の構文は FETCH FIRST … ROWS ONLY と FOR UPDATE です。');
+  const [, offset, count = '1'] = fetch;
+  return { kind: 'FETCH', start: top[start].start, replacement: 'LIMIT ' + count + (offset ? ' OFFSET ' + offset : '') };
+}
+
+function translateOracleSelect(sql, suffix) {
   let tokens = tokenizeSql(sql);
   if (!['SELECT', 'WITH'].includes(tokens[0]?.word) ||
       tokens.slice(0, -1).some(token => token.text === ';' && token.depth === 0)) {
     throw new Error('Oracle構文で検索する場合は、SELECT 文を1つ入力してください。');
+  }
+  suffix ??= oracleSelectSuffix(tokens);
+  if (suffix) {
+    sql = sql.slice(0, suffix.start) + '\n' + suffix.replacement;
+    tokens = tokenizeSql(sql);
   }
   const markers = markedColumns(tokens);
   if (markers.length) {

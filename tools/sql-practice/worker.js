@@ -1,4 +1,4 @@
-importScripts('vendor/sql-wasm.js', 'sql-tokens.js?v=1', 'oracle-sql.js?v=2');
+importScripts('vendor/sql-wasm.js', 'sql-tokens.js?v=1', 'oracle-sql.js?v=3', 'oracle-practice.js?v=1');
 
 const seed = `
   PRAGMA foreign_keys = ON;
@@ -99,22 +99,32 @@ function sameRows(actual, expected, ordered) {
   });
 }
 
-function checkLesson({ sql, answer, mutation, ordered }) {
+function checkLesson({ sql, answer, mutation, ordered, exercise }) {
   const database = createDatabase();
   const reference = createDatabase();
   try {
+    enableOracleSyntax(database);
+    enableOracleSyntax(reference);
     if (!mutation) database.run('PRAGMA query_only = ON;');
-    const tables = readStatements(database, sql);
-    const expected = readStatements(reference, answer);
-    const correct = mutation
+    const actual = runPracticeAnswer(database, sql, exercise);
+    const expected = runPracticeAnswer(reference, answer, exercise);
+    const requiredKind = { truncate: 'TRUNCATE', lock: 'FOR UPDATE', fetch: 'FETCH' }[exercise];
+    const transactionKinds = result => result.kinds.filter(kind =>
+      !['BEGIN', 'SELECT', 'WITH', 'FOR UPDATE', 'FETCH'].includes(kind));
+    const matchesCommands = transactionExercises.has(exercise)
+      ? JSON.stringify(transactionKinds(actual)) === JSON.stringify(transactionKinds(expected))
+      : !requiredKind || actual.kinds.includes(requiredKind);
+    const matchesStages = actual.stages.length === expected.stages.length &&
+      actual.stages.every((stage, index) => sameRows(stage, expected.stages[index], true));
+    const matchesResult = mutation
       ? sameRows(state(database), state(reference), true) &&
         readStatements(database, 'PRAGMA foreign_key_check;')[0].rows.length === 0
-      : sameRows(tables, expected, ordered);
+      : sameRows(actual.tables, expected.tables, ordered);
     return {
-      correct,
+      correct: matchesCommands && matchesStages && matchesResult,
       tables: mutation
         ? readStatements(database, 'SELECT * FROM TBL_ORDER ORDER BY order_id;')
-        : tables
+        : actual.tables
     };
   } finally {
     database.close();
@@ -140,7 +150,8 @@ self.onmessage = async ({ data }) => {
       const sql = translateOracleSelect(data.sql);
       if (!oracleSearch) {
         oracleSearch = createDatabase();
-        enableOracleSearch(oracleSearch);
+        enableOracleSyntax(oracleSearch);
+        oracleSearch.run('PRAGMA query_only = ON;');
       }
       self.postMessage({ tables: readStatements(oracleSearch, sql) });
     } else if (data.practice) {
