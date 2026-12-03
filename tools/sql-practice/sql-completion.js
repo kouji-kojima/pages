@@ -180,7 +180,7 @@ function bindSqlCompletion(editor, list, ghost, announcement, getSchema) {
       ghost.hidden = Boolean(remainder.trim()) || caret.left < 0 || caret.top < 0 ||
         caret.top + caret.lineHeight > editor.clientHeight;
       if (!ghost.hidden && ghost.scrollWidth <= ghost.clientWidth) {
-        const message = word + '、Tabで補完';
+        const message = word + '、TabまたはEnterで補完';
         if (message !== previousAnnouncement) announcement.textContent = message;
         return;
       }
@@ -227,7 +227,7 @@ function bindSqlCompletion(editor, list, ghost, announcement, getSchema) {
       event.preventDefault();
       close();
     } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
-               (event.key === 'Tab' || (!completion.inline && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)))) {
+               (['Tab', 'Enter'].includes(event.key) || (!completion.inline && ['ArrowDown', 'ArrowUp'].includes(event.key)))) {
       event.preventDefault();
       if (event.key === 'Enter' || event.key === 'Tab') accept(completion.inline ? 0 : active);
       else {
