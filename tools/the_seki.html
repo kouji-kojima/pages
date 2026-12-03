@@ -61,6 +61,10 @@
     .winner-number{display:block;margin:.1em 0;font-size:clamp(4rem, min(24vw, 34dvh), 11rem);line-height:1;font-weight:900;font-variant-numeric:tabular-nums;color:#ffdc98}
     .winner-number small{margin-inline-start:.2em;font-size:.26em}
     .winner-close{min-height:44px;margin-top:.5rem}
+    .copy-actions{margin-top:10px}
+    .copy-status{margin:.45rem 0 0;color:var(--muted);font-size:.875rem}
+    .copy-status:empty{display:none}
+    .copy-text{width:100%;min-height:5rem;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}
   </style>
 </head>
 <body>
@@ -91,7 +95,16 @@
     <div class="last" id="resultBox" aria-live="polite" aria-atomic="true"><span class="overline" id="resultHeading">READY TO DRAW</span><span class="selected placeholder" id="resultValue">？</span><span class="sub" id="resultSub">どの番号が出るかな？</span></div>
     <div class="section"><h2>残っている番号 <span class="tag" id="remainingTag"></span></h2><div class="chips" id="remainingChips"></div></div>
     <div class="divider"></div>
-    <div class="section"><h2>抽選履歴 <span class="tag" id="historyTag"></span></h2><div class="history" id="history"></div><p class="empty-message" id="historyEmpty">まだ抽選されていません。</p></div>
+    <div class="section">
+      <h2>抽選履歴 <span class="tag" id="historyTag"></span></h2>
+      <div class="history" id="history"></div>
+      <p class="empty-message" id="historyEmpty">まだ抽選されていません。</p>
+      <div class="copy-actions">
+        <button class="reset-btn" id="copyHistory" type="button" disabled>抽選結果をコピー</button>
+        <p class="copy-status" id="copyStatus" role="status"></p>
+        <textarea class="copy-text" id="copyText" aria-label="コピー用の抽選結果" readonly hidden></textarea>
+      </div>
+    </div>
     <div class="done" id="doneMsg">🎉 全員の座席が決まりました！</div>
   </aside>
 </main>
@@ -130,13 +143,57 @@
   const historyTag = document.getElementById('historyTag');
   const historyEl = document.getElementById('history');
   const historyEmpty = document.getElementById('historyEmpty');
+  const copyHistory = document.getElementById('copyHistory');
+  const copyStatus = document.getElementById('copyStatus');
+  const copyText = document.getElementById('copyText');
   const doneMsg = document.getElementById('doneMsg');
   const winnerDialog = document.getElementById('winnerDialog');
   const winnerTitle = document.getElementById('winnerTitle');
   const winnerValue = document.getElementById('winnerValue');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const storageKey = 'seat-roulette-draw-v1';
   let seatCount=0, remaining=[], history=[], spinning=false;
 
+  function saveDraw() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ seatCount, remaining, history }));
+    } catch {
+      // The draw can still continue when browser storage is unavailable.
+    }
+  }
+  function restoreDraw() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (!saved || !Number.isInteger(saved.seatCount) || saved.seatCount < 1 || saved.seatCount > 30 ||
+          !Array.isArray(saved.remaining) || !Array.isArray(saved.history)) return;
+      const numbers = [...saved.remaining, ...saved.history];
+      if (numbers.length !== saved.seatCount || new Set(numbers).size !== saved.seatCount ||
+          !numbers.every(number => Number.isInteger(number) && number >= 1 && number <= saved.seatCount)) return;
+      ({ seatCount, remaining, history } = saved);
+      participantCount.value = seatCount;
+      totalCount.textContent = seatCount;
+      showDraw();
+      renderWheel();
+      renderLists();
+      if (history.length) showWinner(history.at(-1));
+      hint.textContent = remaining.length ? '前回の抽選を再開しました。残りの番号から抽選できます。' : '前回の抽選結果を復元しました。';
+    } catch {
+      // An unavailable or unreadable save leaves the setup screen open.
+    }
+  }
+  function showWinner(winner) {
+    resultHeading.textContent = history.length + '人目の座席';
+    resultValue.textContent = winner;
+    resultValue.classList.remove('placeholder');
+    resultSub.textContent = '🎉 ' + winner + '番に決定！';
+  }
+  function resultText() {
+    return history.map((seat, index) => (index + 1) + '人目 → ' + seat + '番').join('\n');
+  }
+  function clearCopy() {
+    copyStatus.textContent = '';
+    copyText.hidden = true;
+  }
   // Securely shuffled arrangement; the numbers are randomized anew on reset.
   function randomInt(max){
     if(window.crypto?.getRandomValues){const lim=Math.floor(4294967296/max)*max;const buf=new Uint32Array(1);let n;do{window.crypto.getRandomValues(buf);n=buf[0];}while(n>=lim);return n%max;}
@@ -177,6 +234,7 @@
     historyEl.replaceChildren();
     history.forEach((v,i)=>{const el=document.createElement('div');el.className='history-item'+(i===history.length-1?' newest':'');const a=document.createElement('span');a.className='idx';a.textContent=`${i+1}人目`;const b=document.createElement('span');b.className='val';b.textContent=v;el.append(a,b);historyEl.append(el);});
     historyEmpty.style.display=history.length?'none':'block';
+    copyHistory.disabled=spinning||!history.length;
     doneMsg.classList.toggle('show',remaining.length===0);
     spinBtn.disabled=spinning||remaining.length===0;
     centerSpinBtn.disabled=spinBtn.disabled;
@@ -187,6 +245,8 @@
   function reset(){
     if(spinning || winnerDialog.open)return;
     remaining=shuffle(Array.from({length:seatCount},(_,i)=>i+1));history=[];
+    saveDraw();
+    clearCopy();
     pointer.classList.remove('ticking');
     wheel.style.setProperty('--wheel-angle','0deg');
     renderWheel();renderLists();
@@ -196,6 +256,7 @@
   function spin(){
     if(spinning||winnerDialog.open||remaining.length===0)return;
     spinning=true;renderLists();
+    clearCopy();
     if(!reducedMotion.matches)pointer.classList.add('ticking');
     resultHeading.textContent='NOW SPINNING';resultValue.textContent='…';resultValue.classList.add('placeholder');resultSub.textContent='運命の番号を選んでいます';resultBox.classList.remove('pulse');
     const n=remaining.length;
@@ -215,7 +276,8 @@
       }
       pointer.classList.remove('ticking');
       const winner=remaining.splice(idx,1)[0];history.push(winner);
-      resultHeading.textContent=`${history.length}人目の座席`;resultValue.textContent=winner;resultValue.classList.remove('placeholder');resultSub.textContent=`🎉 ${winner}番に決定！`;
+      saveDraw();
+      showWinner(winner);
       resultBox.classList.remove('pulse');void resultBox.offsetWidth;resultBox.classList.add('pulse');
       renderLists();
       winnerTitle.textContent=`${history.length}人目の座席`;
@@ -261,6 +323,23 @@
   centerSpinBtn.addEventListener('click',spin);
   spinBtn.addEventListener('click',spin);
   resetBtn.addEventListener('click',reset);
+  copyHistory.addEventListener('click', async () => {
+    const text = resultText();
+    if (!text) return;
+    clearCopy();
+    try {
+      await navigator.clipboard.writeText(text);
+      if (resultText() === text) copyStatus.textContent = '抽選結果をコピーしました。';
+    } catch {
+      if (resultText() !== text) return;
+      copyStatus.textContent = '選択した抽選結果を手動でコピーできます。';
+      copyText.value = text;
+      copyText.hidden = false;
+      copyText.focus();
+      copyText.select();
+    }
+  });
+  restoreDraw();
 })();
 </script>
 </body>

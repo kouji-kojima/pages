@@ -6,11 +6,11 @@
   <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
   <title>SQL練習室</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png">
-  <link rel="stylesheet" href="style.css?v=sql-rewrite">
+  <link rel="stylesheet" href="style.css?v=practice-history">
   <script src="sql-tokens.js?v=1" defer></script>
   <script src="sql-completion.js?v=4" defer></script>
   <script src="lessons.js?v=1" defer></script>
-  <script src="app.js?v=sql-rewrite" defer></script>
+  <script src="app.js?v=practice-history" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -78,6 +78,7 @@
         <section class="card results" aria-labelledby="result-title">
           <div class="bar"><h2 id="result-title">実行結果</h2><button type="button" id="next" class="small" hidden>次の問題へ</button></div>
           <p id="feedback" class="feedback" role="status">SQLiteを読み込んでいます…</p>
+          <ul id="grade-differences" class="grade-differences" aria-label="採点結果の差分" hidden></ul>
           <div id="results"></div>
         </section>
         <section class="card schema" aria-labelledby="schema-title">

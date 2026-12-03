@@ -29,6 +29,33 @@ const oracleSchema = new Map([...practiceSchema, ['DUAL', ['DUMMY']]]);
 const closeSqlCompletion = bindSqlCompletion(editor, $('column-suggestions'), $('sql-ghost'), $('completion-announcement'),
   () => allLessons[current] === free ? practiceSchema : oracleSchema);
 const drafts = new Map();
+
+function draftKey(index) {
+  const lesson = allLessons[index];
+  const id = lesson === free ? 'free' : lesson === oracle ? 'oracle' : 'lesson-' + (index + 1);
+  return 'sql-practice-draft-v1-' + id;
+}
+
+function loadDraft(index) {
+  const key = draftKey(index);
+  if (drafts.has(key)) return drafts.get(key);
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
+function saveDraft(value) {
+  const key = draftKey(current);
+  drafts.set(key, value);
+  try {
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Keep the draft in memory even if browser storage is full or unavailable.
+  }
+}
 let cleared = new Set();
 try {
   const saved = JSON.parse(localStorage.getItem(progressKey) || '[]');
@@ -78,7 +105,14 @@ function updateProgress() {
   }
 }
 
+function showGradeDifferences(messages = []) {
+  const list = $('grade-differences');
+  list.replaceChildren(...messages.map(message => make('li', message)));
+  list.hidden = messages.length === 0;
+}
+
 function selectLesson(index) {
+  showGradeDifferences();
   closeSqlCompletion();
   rewriteFeedback();
   current = index;
@@ -93,7 +127,7 @@ function selectLesson(index) {
   $('answer').open = false;
   $('hint-text').textContent = lesson.hint || '';
   $('answer-text').textContent = lesson.answer || '';
-  editor.value = drafts.get(index) ?? lesson.starter;
+  editor.value = loadDraft(index) ?? lesson.starter;
   $('reset-db').hidden = lesson !== free;
   $('next').hidden = true;
   $('results').replaceChildren();
@@ -155,7 +189,7 @@ function startWorker() {
   canRetry = false;
   controls();
   feedback('SQLiteを読み込んでいます…');
-  worker = new Worker('worker.js?v=sql-rewrite');
+  worker = new Worker('worker.js?v=practice-history');
   worker.onerror = () => workerFailed('SQLiteを読み込めませんでした。再読み込みしてください。');
   worker.onmessage = ({ data }) => {
     clearTimeout(timeout);
@@ -194,7 +228,8 @@ function startWorker() {
       feedback('正解です！', 'correct');
       $('next').hidden = current >= lessons.length - 1;
     } else if (data.correct === false) {
-      feedback('期待される結果と異なります。問題文とヒントを確認して、もう一度試してください。');
+      showGradeDifferences(data.differences);
+      feedback('期待される結果と異なります。差分を手がかりに見直してください。');
     } else {
       feedback(data.tables.length ? 'SQLを実行しました。' : 'SQLを実行しました。表示する結果セットはありません。');
     }
@@ -215,7 +250,7 @@ function applyRewrite({ source, sql, changes, notes, mode, error }) {
   const changed = sql !== source;
   if (changed) {
     editor.value = sql;
-    drafts.set(current, sql);
+    saveDraft(sql);
     editor.focus();
   }
   const result = changes.length ? changes.join('、') + '。' :
@@ -245,6 +280,7 @@ function rewriteEditor(mode) {
 
 function execute(action) {
   if (busy || !ready) return;
+  showGradeDifferences();
   closeSqlCompletion();
   $('results').replaceChildren();
   $('next').hidden = true;
@@ -291,7 +327,7 @@ $('lesson-select').addEventListener('change', event => {
   else event.target.value = current;
 });
 editor.addEventListener('input', () => {
-  drafts.set(current, editor.value);
+  saveDraft(editor.value);
   rewriteFeedback();
 });
 editor.addEventListener('keydown', event => {
@@ -306,24 +342,24 @@ editor.addEventListener('keydown', event => {
 $('use-answer').addEventListener('click', () => {
   rewriteFeedback();
   editor.value = allLessons[current].answer;
-  drafts.set(current, editor.value);
+  saveDraft(editor.value);
   editor.focus();
 });
 $('oracle-functions').addEventListener('click', () => {
   rewriteFeedback();
   editor.value = oracleFunctions;
-  drafts.set(current, editor.value);
+  saveDraft(editor.value);
   editor.focus();
 });
 $('oracle-join').addEventListener('click', () => {
   rewriteFeedback();
   editor.value = oracle.starter;
-  drafts.set(current, editor.value);
+  saveDraft(editor.value);
   editor.focus();
 });
 $('restore').addEventListener('click', () => {
   rewriteFeedback();
-  drafts.delete(current);
+  saveDraft();
   editor.value = allLessons[current].starter;
   editor.focus();
 });
@@ -338,7 +374,7 @@ for (const button of rewriteButtons) {
 $('undo-rewrite').addEventListener('click', () => {
   if (!rewriteUndo || editor.value !== rewriteUndo.sql) return;
   editor.value = rewriteUndo.source;
-  drafts.set(current, editor.value);
+  saveDraft(editor.value);
   rewriteFeedback('書き換え前のSQLに戻しました。');
   editor.focus();
 });

@@ -115,6 +115,8 @@ textarea:focus-visible { outline-offset: -3px; }
 .feedback { margin: 0 17px 12px; padding: 8px 10px; border-radius: 6px; background: var(--canvas); color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
 .feedback[data-state="correct"] { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .feedback[data-state="error"] { color: #8f211a; background: #fff1ee; }
+.grade-differences { margin: 0 17px 12px; padding: 8px 12px 8px 32px; border: 1px solid var(--line); border-radius: 6px; font-size: .875rem; }
+.grade-differences li + li { margin-top: 4px; }
 #results:not(:empty) { margin: 0 17px 14px; }
 .table-wrap { overflow: auto; max-height: 270px; margin-top: 10px; }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; white-space: nowrap; }

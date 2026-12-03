@@ -99,6 +99,52 @@ function sameRows(actual, expected, ordered) {
   });
 }
 
+function describeDifference(actual, expected, ordered, names = []) {
+  if (actual.length !== expected.length) {
+    return [`結果セットは期待値が ${expected.length} 個、実際は ${actual.length} 個です。`];
+  }
+  const differences = [];
+  actual.forEach((table, index) => {
+    const target = expected[index];
+    const label = names[index] ?? `結果 ${index + 1}`;
+    if (table.columns.length !== target.columns.length) {
+      differences.push(`${label}の列数は期待値が ${target.columns.length} 列、実際は ${table.columns.length} 列です。`);
+      return;
+    }
+    const remaining = new Map();
+    for (const row of target.rows) {
+      const key = JSON.stringify(row);
+      remaining.set(key, (remaining.get(key) ?? 0) + 1);
+    }
+    let extra = 0;
+    const extraOrders = new Set();
+    const orderColumn = table.columns.findIndex(column => column.toLowerCase() === 'order_id');
+    for (const row of table.rows) {
+      const key = JSON.stringify(row);
+      const count = remaining.get(key) ?? 0;
+      if (count > 0) remaining.set(key, count - 1);
+      else {
+        extra++;
+        if (orderColumn >= 0 && extraOrders.size < 3) extraOrders.add(row[orderColumn]);
+      }
+    }
+    const missing = [...remaining.values()].reduce((sum, count) => sum + count, 0);
+    if (table.rows.length !== target.rows.length) {
+      differences.push(`${label}の行数は期待値が ${target.rows.length} 行、実際は ${table.rows.length} 行です。`);
+    }
+    if (missing || extra) {
+      const parts = [];
+      if (missing) parts.push(`不足している行が ${missing} 件`);
+      if (extra) parts.push(`期待値にない行が ${extra} 件`);
+      const example = extraOrders.size ? ` 対象外の行の注文IDの例は ${[...extraOrders].join('、')} です。` : '';
+      differences.push(`${label}に${parts.join('、')}あります。${example} 絞り込み条件や集計を確認してください。`);
+    } else if (ordered && !sameRows([table], [target], true)) {
+      differences.push(`${label}は行の内容が合っています。ORDER BY の列と昇順・降順を確認してください。`);
+    }
+  });
+  return differences;
+}
+
 function checkLesson({ sql, answer, mutation, ordered, exercise }) {
   const database = createDatabase();
   const reference = createDatabase();
@@ -116,12 +162,21 @@ function checkLesson({ sql, answer, mutation, ordered, exercise }) {
       : !requiredKind || actual.kinds.includes(requiredKind);
     const matchesStages = actual.stages.length === expected.stages.length &&
       actual.stages.every((stage, index) => sameRows(stage, expected.stages[index], true));
-    const matchesResult = mutation
-      ? sameRows(state(database), state(reference), true) &&
-        readStatements(database, 'PRAGMA foreign_key_check;')[0].rows.length === 0
-      : sameRows(actual.tables, expected.tables, ordered);
+    const actualResult = mutation ? state(database) : actual.tables;
+    const expectedResult = mutation ? state(reference) : expected.tables;
+    const foreignKeysValid = !mutation || readStatements(database, 'PRAGMA foreign_key_check;')[0].rows.length === 0;
+    const matchesResult = sameRows(actualResult, expectedResult, mutation || ordered);
+    const differences = [];
+    if (!matchesCommands) differences.push('問題で指定されたSQLの構文や実行順序を確認してください。');
+    if (!matchesStages) differences.push('処理途中のデータが期待値と異なります。更新・削除する対象や処理順序を確認してください。');
+    if (!foreignKeysValid) differences.push('外部キーの参照先が存在するか確認してください。');
+    if (!matchesResult) {
+      const tables = mutation ? ['テーブル定義', 'MST_CUSTOMER', 'MST_PRODUCT', 'TBL_ORDER'] : [];
+      differences.push(...describeDifference(actualResult, expectedResult, mutation || ordered, tables));
+    }
     return {
-      correct: matchesCommands && matchesStages && matchesResult,
+      correct: matchesCommands && matchesStages && matchesResult && foreignKeysValid,
+      differences: differences.slice(0, 4),
       tables: mutation
         ? readStatements(database, 'SELECT * FROM TBL_ORDER ORDER BY order_id;')
         : actual.tables
