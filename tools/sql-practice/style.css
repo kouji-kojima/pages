@@ -67,6 +67,21 @@ textarea:focus-visible { outline-offset: -3px; }
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+.sql-caret-marker { display: inline-block; width: 0; height: 1lh; vertical-align: top; }
+.sql-ghost {
+  position: absolute;
+  overflow: hidden;
+  color: #8ba9a0;
+  pointer-events: none;
+  white-space: pre;
+}
+.completion-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .column-suggestions {
   position: absolute;
   z-index: 1;

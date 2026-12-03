@@ -102,7 +102,7 @@ const practiceSchema = new Map(Array.from(document.querySelectorAll('.schema-gri
   Array.from(table.querySelectorAll('dt'), column => column.textContent.trim())
 ]));
 const oracleSchema = new Map([...practiceSchema, ['DUAL', ['DUMMY']]]);
-const closeColumnCompletion = bindColumnCompletion(editor, $('column-suggestions'),
+const closeSqlCompletion = bindSqlCompletion(editor, $('column-suggestions'), $('sql-ghost'), $('completion-announcement'),
   () => allLessons[current] === oracle ? oracleSchema : practiceSchema);
 const drafts = new Map();
 let cleared = new Set();
@@ -145,7 +145,7 @@ function updateProgress() {
 }
 
 function selectLesson(index) {
-  closeColumnCompletion();
+  closeSqlCompletion();
   current = index;
   const lesson = allLessons[index];
   $('lesson-select').value = index;
@@ -266,7 +266,7 @@ function startWorker() {
 
 function execute(action) {
   if (busy || !ready) return;
-  closeColumnCompletion();
+  closeSqlCompletion();
   $('results').replaceChildren();
   $('next').hidden = true;
   busy = true;

@@ -5,6 +5,23 @@ const sourceBoundaries = new Set(['WHERE', 'GROUP', 'HAVING', 'ORDER', 'LIMIT', 
 const aliasBoundaries = new Set([...sourceBoundaries, 'SELECT', 'FROM', 'JOIN', 'ON',
   'USING', 'LEFT', 'RIGHT', 'FULL', 'INNER', 'OUTER', 'CROSS', 'NATURAL', 'INDEXED', 'NOT']);
 const blockBoundaries = new Set([';', 'UNION', 'INTERSECT', 'EXCEPT', 'MINUS']);
+const tableIntroducers = new Set(['FROM', 'JOIN', 'INTO', 'UPDATE', 'TABLE']);
+const commonSqlWords = ('SELECT FROM WHERE JOIN LEFT INNER RIGHT FULL OUTER CROSS ON AS GROUP BY ' +
+  'ORDER HAVING LIMIT COUNT SUM AVG MIN MAX DISTINCT INSERT INTO VALUES UPDATE SET DELETE ' +
+  'WITH CREATE TABLE ALTER DROP AND OR NOT IN IS NULL LIKE BETWEEN EXISTS CASE WHEN THEN ELSE END ' +
+  'ASC DESC UNION ALL OFFSET COALESCE IFNULL NULLIF LENGTH ROUND UPPER LOWER SUBSTR TRIM').split(' ');
+// SQLite parser keywords, including optional grammar features: https://www.sqlite.org/lang_keywords.html
+const sqliteKeywords = ('ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT ' +
+  'BEFORE BEGIN BETWEEN BY CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE CROSS ' +
+  'CURRENT CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP DATABASE DEFAULT DEFERRABLE DEFERRED DELETE DESC ' +
+  'DETACH DISTINCT DO DROP EACH ELSE END ESCAPE EXCEPT EXCLUDE EXCLUSIVE EXISTS EXPLAIN FAIL FILTER FIRST ' +
+  'FOLLOWING FOR FOREIGN FROM FULL GENERATED GLOB GROUP GROUPS HAVING IF IGNORE IMMEDIATE IN INDEX INDEXED ' +
+  'INITIALLY INNER INSERT INSTEAD INTERSECT INTO IS ISNULL JOIN KEY LAST LEFT LIKE LIMIT MATCH MATERIALIZED ' +
+  'NATURAL NO NOT NOTHING NOTNULL NULL NULLS OF OFFSET ON OR ORDER OTHERS OUTER OVER PARTITION PLAN PRAGMA ' +
+  'PRECEDING PRIMARY QUERY RAISE RANGE RECURSIVE REFERENCES REGEXP REINDEX RELEASE RENAME REPLACE RESTRICT ' +
+  'RETURNING RIGHT ROLLBACK ROW ROWS SAVEPOINT SELECT SET TABLE TEMP TEMPORARY THEN TIES TO TRANSACTION ' +
+  'TRIGGER UNBOUNDED UNION UNIQUE UPDATE USING VACUUM VALUES VIEW VIRTUAL WHEN WHERE WINDOW WITH WITHOUT').split(' ');
+const oracleCompletionWords = ['NVL', 'DECODE', 'SYSDATE'];
 
 function identifierName(token) {
   const text = token?.text ?? '';
@@ -55,7 +72,7 @@ function resolveSqlQualifier(tokens, dotIndex, qualifier) {
   return qualifier;
 }
 
-function sqlColumnCompletion(sql, caret, schema) {
+function sqlCompletion(sql, caret, schema) {
   const lexed = tokenizeSql(sql, true);
   const last = lexed.findLast(token => token.start < caret);
   if (last?.comment && (last.end > caret || (last.end === caret &&
@@ -67,8 +84,20 @@ function sqlColumnCompletion(sql, caret, schema) {
   const partial = token?.end >= caret && sqlIdentifier.test(token.text);
   const dotIndex = partial ? index - 1 : index;
   const dot = tokens[dotIndex];
+  if (dot?.text !== '.') {
+    if (!partial || token.end !== caret || [':', '@'].includes(dot?.text)) return null;
+    const tables = [...schema.keys()];
+    const columns = [...schema.values()].flat();
+    const dialect = schema.has('DUAL') ? oracleCompletionWords : [];
+    const words = tableIntroducers.has(dot?.word)
+      ? [...tables, ...commonSqlWords, ...columns, ...dialect, ...sqliteKeywords]
+      : [...commonSqlWords, ...dialect, ...tables, ...columns, ...sqliteKeywords];
+    if (words.some(word => word.toUpperCase() === token.word)) return null;
+    const suggestion = words.find(word => word.toUpperCase().startsWith(token.word));
+    return suggestion ? { start: token.start, end: caret, matches: [suggestion], inline: true } : null;
+  }
   const qualifier = identifierName(tokens[dotIndex - 1]);
-  if (dot?.text !== '.' || !qualifier || (!partial && sql.slice(dot.end, caret).trim())) return null;
+  if (!qualifier || (!partial && sql.slice(dot.end, caret).trim())) return null;
 
   const start = partial ? token.start : caret;
   const following = tokens[dotIndex + 1];
@@ -80,7 +109,7 @@ function sqlColumnCompletion(sql, caret, schema) {
   return { start, end, matches };
 }
 
-function bindColumnCompletion(editor, list, getSchema) {
+function bindSqlCompletion(editor, list, ghost, announcement, getSchema) {
   const mirror = document.createElement('div');
   mirror.className = 'column-caret-mirror';
   mirror.setAttribute('aria-hidden', 'true');
@@ -91,6 +120,8 @@ function bindColumnCompletion(editor, list, getSchema) {
   function close() {
     completion = null;
     list.hidden = true;
+    ghost.hidden = true;
+    announcement.textContent = '';
     editor.removeAttribute('aria-activedescendant');
   }
 
@@ -106,7 +137,7 @@ function bindColumnCompletion(editor, list, getSchema) {
     }
   }
 
-  function position() {
+  function caretPosition() {
     const style = getComputedStyle(editor);
     Object.assign(mirror.style, {
       width: editor.clientWidth + 'px',
@@ -115,16 +146,11 @@ function bindColumnCompletion(editor, list, getSchema) {
       tabSize: style.tabSize
     });
     const caret = document.createElement('span');
+    caret.className = 'sql-caret-marker';
     const position = editor.selectionStart;
     mirror.replaceChildren(editor.value.slice(0, position), caret, editor.value.slice(position), '\u200b');
     const lineHeight = parseFloat(style.lineHeight);
-    const lineTop = caret.offsetTop - editor.scrollTop;
-    const x = Math.max(0, Math.min(caret.offsetLeft - editor.scrollLeft, editor.clientWidth - list.offsetWidth));
-    const below = Math.max(0, lineTop + lineHeight + 3);
-    const above = lineTop - list.offsetHeight - 3;
-    const y = below + list.offsetHeight > editor.clientHeight && above >= 0 ? above : below;
-    list.style.left = x + 'px';
-    list.style.top = Math.min(y, editor.clientHeight - list.offsetHeight) + 'px';
+    return { left: caret.offsetLeft - editor.scrollLeft, top: caret.offsetTop - editor.scrollTop, lineHeight, font: style.font };
   }
 
   function update(event) {
@@ -132,11 +158,35 @@ function bindColumnCompletion(editor, list, getSchema) {
       close();
       return;
     }
-    completion = sqlColumnCompletion(editor.value, editor.selectionStart, getSchema());
+    const previousAnnouncement = announcement.textContent;
+    completion = sqlCompletion(editor.value, editor.selectionStart, getSchema());
     if (!completion) {
       close();
       return;
     }
+    const caret = caretPosition();
+    if (completion.inline) {
+      const word = completion.matches[0];
+      const remainder = editor.value.slice(completion.end).split('\n', 1)[0];
+      list.hidden = true;
+      editor.removeAttribute('aria-activedescendant');
+      ghost.textContent = word.slice(completion.end - completion.start);
+      Object.assign(ghost.style, {
+        left: caret.left + 'px',
+        top: caret.top + 'px',
+        maxWidth: Math.max(0, editor.clientWidth - caret.left) + 'px',
+        font: caret.font
+      });
+      ghost.hidden = Boolean(remainder.trim()) || caret.left < 0 || caret.top < 0 ||
+        caret.top + caret.lineHeight > editor.clientHeight;
+      if (!ghost.hidden && ghost.scrollWidth <= ghost.clientWidth) {
+        const message = word + '、Tabで補完';
+        if (message !== previousAnnouncement) announcement.textContent = message;
+        return;
+      }
+    }
+    ghost.hidden = true;
+    announcement.textContent = '';
     list.replaceChildren(...completion.matches.map((column, index) => {
       const option = document.createElement('li');
       option.id = 'column-option-' + index;
@@ -150,14 +200,20 @@ function bindColumnCompletion(editor, list, getSchema) {
     list.hidden = false;
     list.scrollTop = 0;
     select(0);
-    position();
+    const x = Math.max(0, Math.min(caret.left, editor.clientWidth - list.offsetWidth));
+    const below = Math.max(0, caret.top + caret.lineHeight + 3);
+    const above = caret.top - list.offsetHeight - 3;
+    const y = below + list.offsetHeight > editor.clientHeight && above >= 0 ? above : below;
+    list.style.left = x + 'px';
+    list.style.top = Math.min(y, editor.clientHeight - list.offsetHeight) + 'px';
   }
 
   function accept(index) {
     const { start, end, matches } = completion;
-    editor.setRangeText(matches[index], start, end, 'end');
-    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    const next = editor.value[end] === ' ' ? end + 1 : end;
+    editor.setRangeText(matches[index] + ' ', start, next, 'end');
     close();
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   editor.addEventListener('input', update);
@@ -171,9 +227,9 @@ function bindColumnCompletion(editor, list, getSchema) {
       event.preventDefault();
       close();
     } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
-               ['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(event.key)) {
+               (event.key === 'Tab' || (!completion.inline && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)))) {
       event.preventDefault();
-      if (event.key === 'Enter' || event.key === 'Tab') accept(active);
+      if (event.key === 'Enter' || event.key === 'Tab') accept(completion.inline ? 0 : active);
       else {
         const count = completion.matches.length;
         select((active + (event.key === 'ArrowDown' ? 1 : count - 1)) % count);
