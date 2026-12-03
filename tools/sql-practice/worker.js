@@ -1,4 +1,4 @@
-importScripts('vendor/sql-wasm.js', 'oracle-sql.js?v=1');
+importScripts('vendor/sql-wasm.js', 'sql-tokens.js?v=1', 'oracle-sql.js?v=2');
 
 const seed = `
   PRAGMA foreign_keys = ON;

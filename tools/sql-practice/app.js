@@ -97,6 +97,13 @@ const progressKey = 'sql-practice-order-progress-v1';
 const $ = id => document.getElementById(id);
 const editor = $('sql');
 const runButton = $('run');
+const practiceSchema = new Map(Array.from(document.querySelectorAll('.schema-grid details'), table => [
+  table.querySelector('summary code').textContent.trim().toUpperCase(),
+  Array.from(table.querySelectorAll('dt'), column => column.textContent.trim())
+]));
+const oracleSchema = new Map([...practiceSchema, ['DUAL', ['DUMMY']]]);
+const closeColumnCompletion = bindColumnCompletion(editor, $('column-suggestions'),
+  () => allLessons[current] === oracle ? oracleSchema : practiceSchema);
 const drafts = new Map();
 let cleared = new Set();
 try {
@@ -138,6 +145,7 @@ function updateProgress() {
 }
 
 function selectLesson(index) {
+  closeColumnCompletion();
   current = index;
   const lesson = allLessons[index];
   $('lesson-select').value = index;
@@ -212,7 +220,7 @@ function startWorker() {
   canRetry = false;
   controls();
   feedback('SQLiteを読み込んでいます…');
-  worker = new Worker('worker.js?v=oracle-search');
+  worker = new Worker('worker.js?v=column-completion');
   worker.onerror = () => workerFailed('SQLiteを読み込めませんでした。再読み込みしてください。');
   worker.onmessage = ({ data }) => {
     clearTimeout(timeout);
@@ -258,6 +266,7 @@ function startWorker() {
 
 function execute(action) {
   if (busy || !ready) return;
+  closeColumnCompletion();
   $('results').replaceChildren();
   $('next').hidden = true;
   busy = true;

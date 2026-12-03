@@ -6,8 +6,10 @@
   <meta name="description" content="SQLiteでSELECT、JOIN、データ更新を練習できるブラウザSQL演習。">
   <title>SQL練習室</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png">
-  <link rel="stylesheet" href="style.css?v=editor-height">
-  <script src="app.js?v=oracle-search" defer></script>
+  <link rel="stylesheet" href="style.css?v=column-completion">
+  <script src="sql-tokens.js?v=1" defer></script>
+  <script src="sql-completion.js?v=1" defer></script>
+  <script src="app.js?v=column-completion" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -52,7 +54,10 @@
             <label id="sql-label" for="sql">SQLエディター</label>
             <button type="button" id="restore" class="small">入力を戻す</button>
           </div>
-          <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="shortcut"></textarea>
+          <div class="editor-input">
+            <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="shortcut" aria-autocomplete="list" aria-controls="column-suggestions"></textarea>
+            <ul id="column-suggestions" class="column-suggestions" role="listbox" aria-label="列の候補" hidden></ul>
+          </div>
           <div class="actions">
             <button type="button" id="run" class="primary" disabled>SQLを実行</button>
             <button type="button" id="reset-db" class="small" hidden>データを初期化</button>

@@ -30,20 +30,6 @@ function enableOracleSearch(database) {
   database.create_function('DECODE', oracleDecode);
 }
 
-function tokenizeOracleSql(sql) {
-  const pattern = /--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:''|[^'])*'|"(?:""|[^"])*"|\x60(?:\x60\x60|[^\x60])*\x60|\[[^\]]*\]|[\p{L}_$#][\p{L}\p{N}_$#]*|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|\s+|[\s\S]/gu;
-  const tokens = [];
-  let depth = 0;
-  for (const match of sql.matchAll(pattern)) {
-    const text = match[0];
-    if (/^\s|^--|^\/\*/.test(text)) continue;
-    if (text === ')') depth--;
-    tokens.push({ text, word: text.toUpperCase(), start: match.index, end: match.index + text.length, depth });
-    if (text === '(') depth++;
-  }
-  return tokens;
-}
-
 function markedColumns(tokens) {
   return tokens.filter((token, index) =>
     token.text === '(' && tokens[index + 1]?.text === '+' && tokens[index + 2]?.text === ')');
@@ -119,7 +105,7 @@ function rewriteOracleOuterJoin(sql, tokens, markers) {
 }
 
 function translateOracleSelect(sql) {
-  let tokens = tokenizeOracleSql(sql);
+  let tokens = tokenizeSql(sql);
   if (!['SELECT', 'WITH'].includes(tokens[0]?.word) ||
       tokens.slice(0, -1).some(token => token.text === ';' && token.depth === 0)) {
     throw new Error('Oracle構文で検索する場合は、SELECT 文を1つ入力してください。');
@@ -127,7 +113,7 @@ function translateOracleSelect(sql) {
   const markers = markedColumns(tokens);
   if (markers.length) {
     sql = rewriteOracleOuterJoin(sql, tokens, markers);
-    tokens = tokenizeOracleSql(sql);
+    tokens = tokenizeSql(sql);
   }
   const sysdates = tokens.filter((token, index) => token.word === 'SYSDATE' &&
     !['AS', '.'].includes(tokens[index - 1]?.word) && !['.', '('].includes(tokens[index + 1]?.text));
