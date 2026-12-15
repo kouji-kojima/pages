@@ -21,6 +21,11 @@ details{padding:16px 18px}summary{cursor:pointer;font-weight:700;color:var(--tex
 .generator [hidden]{display:none}.generator .wide{grid-column:1/-1}.generator textarea{resize:vertical;font-family:var(--mono)}.copyrow{display:flex;align-items:center;gap:12px}.copyrow button{background:var(--accent);color:#10231a;font-weight:700}.copyrow span{font-size:.85rem;color:var(--muted)}
 @media(max-width:780px){main{width:calc(100% - 28px);padding-top:24px}.layout{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.terminal{position:static;grid-row:1;min-height:395px}.output{height:300px}.generator{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.steps,.generator{grid-template-columns:1fr}.commandline{flex-wrap:wrap}.commandline input{flex-basis:100%}}
+[hidden]{display:none!important}
+.vi-panel{font:14px/1.55 var(--mono)}.vi-header,.vi-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:9px 14px;background:#142226}
+.vi-header code{overflow-wrap:anywhere}.vi-header strong{color:var(--accent)}.vi-actions{display:flex;gap:6px}
+#vi-buffer{display:block;width:100%;height:310px;padding:12px 14px;resize:vertical;tab-size:4;border:0;border-block:1px solid var(--edge);background:#0c1518;color:var(--text);line-height:1.55}
+#vi-buffer:focus-visible{outline-offset:-2px}.vi-hint{font:13px/1.5 system-ui,sans-serif;padding:4px 14px 9px;margin:0}
 </style>
 </head>
 <body>
@@ -47,6 +52,23 @@ details{padding:16px 18px}summary{cursor:pointer;font-weight:700;color:var(--tex
       <label id="prompt" class="host" for="command"></label>
       <input id="command" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="コマンドを入力">
     </form>
+    <section id="vi-panel" class="vi-panel" aria-label="vi エディター" hidden>
+      <div class="vi-header"><code id="vi-file"></code><strong id="vi-mode"></strong></div>
+      <textarea id="vi-buffer" aria-label="ファイルの内容" spellcheck="false" autocapitalize="none" autocomplete="off" wrap="off"></textarea>
+      <div class="vi-footer">
+        <div class="vi-actions">
+          <button type="button" id="vi-insert">i 入力</button>
+          <button type="button" id="vi-escape">Esc</button>
+          <button type="button" id="vi-colon">: コマンド</button>
+        </div>
+        <span id="vi-message" role="status"></span>
+      </div>
+      <form id="vi-command-form" class="commandline" hidden>
+        <label for="vi-command">:</label>
+        <input id="vi-command" aria-label="vi コマンド" placeholder="wq / w / q / q!" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </form>
+      <p class="vi-hint">入力は <kbd>i</kbd>、通常モードに戻るには <kbd>Esc</kbd>。保存して終了は <kbd>:wq</kbd>、変更を破棄して終了は <kbd>:q!</kbd>。</p>
+    </section>
   </section>
 </div>
 <details class="panel" open>
@@ -207,6 +229,8 @@ function reset() {
     side: "local", history: [], cursor: 0, draft: "", status: 0,
     local: createMachine(false), server: createMachine(true)
   };
+  editing = null;
+  showEditor(false);
   output.replaceChildren();
   command.value = "";
   append("練習コマンドの①から順に試せます。対応コマンドを調べるには help を入力してください。");
@@ -596,7 +620,7 @@ function execute(text) {
   const [item] = operands;
   switch (verb) {
     case "help":
-      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls -la / cat -n / head / tail / stat\n作成   mkdir -p / touch / chmod 755\n検索   find / grep\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
+      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls -la / cat -n / head / tail / stat\n作成   mkdir -p / touch / chmod 755\n検索   find / grep\n編集   vi ファイル名（i / Esc / :wq / :q!）\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
       return 0;
     case "ssh": {
       const {operands: hosts, values} = parse(args, ["-i", "-o", "-p"]);
@@ -626,6 +650,7 @@ function execute(text) {
       if (item === "-") append(destination);
       return 0;
     }
+    case "vi": return openEditor(machine, operands);
     case "ls": return ls(machine, args);
     case "cat":
     case "head":
@@ -653,19 +678,223 @@ function execute(text) {
       return 0;
     case "command":
       if (args[0] !== "-v") return fail("使い方: command -v mailx");
-      if (["bash", "ssh", "scp", "grep", "find", "mailx"].includes(args[1])) { append("/usr/bin/" + args[1]); return 0; }
+      if (["bash", "ssh", "scp", "grep", "find", "mailx", "vi"].includes(args[1])) { append("/usr/bin/" + args[1]); return 0; }
       return 1;
     case "clear": output.replaceChildren(); return 0;
     default: return fail(verb + ": この練習端末では未対応です。help で確認してください。", 127);
   }
 }
+const viPanel = byId("vi-panel");
+const viBuffer = byId("vi-buffer");
+const viCommand = byId("vi-command");
+let editing = null;
+
+function showEditor(open) {
+  viPanel.hidden = !open;
+  output.hidden = open;
+  byId("terminal-form").hidden = open;
+  byId("clear").disabled = open;
+  for (const button of document.querySelectorAll(".steps button")) button.disabled = open;
+}
+
+function setEditorMode(mode, message = "") {
+  editing.mode = mode;
+  editing.pending = "";
+  viBuffer.readOnly = mode !== "INSERT";
+  byId("vi-command-form").hidden = mode !== "COMMAND";
+  byId("vi-mode").textContent = mode;
+  byId("vi-message").textContent = message;
+  if (mode === "COMMAND") {
+    viCommand.value = "";
+    viCommand.focus();
+  } else {
+    viBuffer.focus();
+  }
+}
+
+function openEditor(machine, paths) {
+  if (paths.length !== 1) return fail("使い方: vi ファイル名");
+  const [label] = paths;
+  const path = resolvePath(label);
+  if (machine.dirs.has(path)) return fail("vi: " + label + ": Is a directory");
+  const parent = parentOf(path);
+  if (!machine.dirs.has(parent)) return fail("vi: " + label + ": No such directory");
+  const data = machine.files.get(path);
+  if (!canTraverse(machine, parent) || (data && !canAccess(data, 4))) {
+    return fail("vi: " + label + ": Permission denied");
+  }
+
+  const original = data?.text.replace(/\n$/, "") ?? "";
+  editing = { machine, path, label, original, mode: "NORMAL", pending: "" };
+  viBuffer.value = original;
+  byId("vi-file").textContent = label;
+  showEditor(true);
+  setEditorMode("NORMAL", data ? "" : "[New File]");
+  viBuffer.setSelectionRange(0, 0);
+  return 0;
+}
+
+function closeEditor(message) {
+  editing = null;
+  showEditor(false);
+  append(message);
+  command.focus();
+}
+
+function writeEditor() {
+  const { machine, path, label } = editing;
+  const data = machine.files.get(path);
+  const parent = parentOf(path);
+  if (!canTraverse(machine, parent) ||
+      !(data ? canAccess(data, 2) : canAccess(machine.dirs.get(parent), 2))) {
+    setEditorMode("NORMAL", "E212: 書き込めません (Permission denied)");
+    return false;
+  }
+  machine.files.set(path, file(viBuffer.value, 0, data));
+  editing.original = viBuffer.value;
+  const lines = viBuffer.value ? viBuffer.value.split("\n").length : 0;
+  setEditorMode("NORMAL", '"' + label + '" ' + lines + "L written");
+  return true;
+}
+
+function executeEditorCommand(value) {
+  switch (value.trim()) {
+    case "w":
+      writeEditor();
+      break;
+    case "wq":
+      if (writeEditor()) closeEditor('"' + editing.label + '" written');
+      break;
+    case "q":
+      if (viBuffer.value !== editing.original) {
+        setEditorMode("NORMAL", "E37: 変更が保存されていません。破棄するには :q!");
+      } else closeEditor("");
+      break;
+    case "q!":
+      closeEditor("");
+      break;
+    case "":
+      setEditorMode("NORMAL");
+      break;
+    default:
+      setEditorMode("NORMAL", "対応コマンド: :w / :wq / :q / :q!");
+  }
+}
+
+function lineAt(text, offset) {
+  const start = offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
+  const newline = text.indexOf("\n", offset);
+  return { start, end: newline === -1 ? text.length : newline };
+}
+
+function moveEditorCursor(offset) {
+  viBuffer.setSelectionRange(offset, offset);
+}
+
+function handleEditorKey(event) {
+  if (!editing || event.isComposing || event.keyCode === 229) return;
+  const { key } = event;
+  if (editing.mode === "INSERT") {
+    if (key === "Escape") {
+      event.preventDefault();
+      setEditorMode("NORMAL");
+    }
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey || key === "Tab") return;
+  event.preventDefault();
+  const text = viBuffer.value;
+  const offset = viBuffer.selectionStart;
+  const { start, end } = lineAt(text, offset);
+  const column = offset - start;
+  const consecutive = editing.pending === key;
+  editing.pending = "";
+  switch (key) {
+    case "i":
+    case "a":
+    case "I":
+    case "A":
+    case "o":
+    case "O":
+      setEditorMode("INSERT");
+      if (key === "a") moveEditorCursor(Math.min(offset + (text.codePointAt(offset) > 0xFFFF ? 2 : 1), end));
+      if (key === "I") moveEditorCursor(start + (text.slice(start, end).match(/^\s*/)?.[0].length ?? 0));
+      if (key === "A") moveEditorCursor(end);
+      if (key === "o") viBuffer.setRangeText("\n", end, end, "end");
+      if (key === "O") viBuffer.setRangeText("\n", start, start, "start");
+      break;
+    case ":":
+      setEditorMode("COMMAND");
+      break;
+    case "0":
+    case "Home":
+      moveEditorCursor(start);
+      break;
+    case "$":
+    case "End":
+      moveEditorCursor(end);
+      break;
+    case "h":
+    case "ArrowLeft":
+      moveEditorCursor(Math.max(start, offset - ([...text.slice(start, offset)].at(-1)?.length ?? 0)));
+      break;
+    case "l":
+    case "ArrowRight":
+      moveEditorCursor(Math.min(end, offset + (text.codePointAt(offset) > 0xFFFF ? 2 : 1)));
+      break;
+    case "j":
+    case "ArrowDown":
+      if (end < text.length) moveEditorCursor(Math.min(end + 1 + column, lineAt(text, end + 1).end));
+      break;
+    case "k":
+    case "ArrowUp":
+      if (start > 0) {
+        const previous = lineAt(text, start - 1);
+        moveEditorCursor(Math.min(previous.start + column, previous.end));
+      }
+      break;
+    case "g":
+      if (consecutive) moveEditorCursor(0);
+      else editing.pending = key;
+      break;
+    case "G":
+      moveEditorCursor(lineAt(text, text.length).start);
+      break;
+    case "x":
+      if (offset < end) viBuffer.setRangeText("", offset, offset + (text.codePointAt(offset) > 0xFFFF ? 2 : 1), "start");
+      break;
+    case "d":
+      if (consecutive) {
+        const from = end === text.length && start > 0 ? start - 1 : start;
+        viBuffer.setRangeText("", from, Math.min(text.length, end + 1), "start");
+      } else editing.pending = key;
+      break;
+  }
+}
+
+viBuffer.addEventListener("keydown", handleEditorKey);
+viCommand.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !event.isComposing) {
+    event.preventDefault();
+    setEditorMode("NORMAL");
+  }
+});
+byId("vi-command-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  executeEditorCommand(viCommand.value);
+});
+byId("vi-insert").addEventListener("click", () => setEditorMode("INSERT"));
+byId("vi-escape").addEventListener("click", () => setEditorMode("NORMAL"));
+byId("vi-colon").addEventListener("click", () => setEditorMode("COMMAND"));
+
 const explore = [
   ["システム設定", "cat /etc/os-release"],
   ["ログディレクトリ", "ls -lah /var/log"],
   ["アプリのログ", "tail -n 5 /var/log/myapp/app.log"],
   ["アプリ設定", "cat /opt/myapp/config/app.conf"],
   ["権限を数値で確認", "stat ~/shared"],
-  ["作業ディレクトリを作成", "mkdir -p ~/work/test"]
+  ["作業ディレクトリを作成", "mkdir -p ~/work/test"],
+  ["viでファイルを編集", "vi ~/work/vi-practice.txt"]
 ];
 function addCommandButtons(group, examples) {
   for (const [title, value] of examples) {
