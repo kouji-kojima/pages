@@ -9,17 +9,17 @@
 :root {color-scheme:dark;--bg:#10191c;--panel:#172326;--edge:#34474a;--text:#ecf4f0;--muted:#acbfba;--accent:#8ce6b2;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;font-family:system-ui,"Yu Gothic UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#213734,transparent 50%),var(--bg);color:var(--text);min-height:100vh}
 main{width:min(1200px,calc(100% - 48px));margin:auto;padding:36px 0 56px}a{color:var(--accent);text-underline-offset:4px}h1{font-size:clamp(1.8rem,4vw,3.25rem);letter-spacing:-.06em;margin:20px 0 8px;line-height:1.2}h2{font-size:1.06rem;margin:0}p{line-height:1.65;margin:8px 0;color:var(--muted)}
-.layout{display:grid;grid-template-columns:295px minmax(0,1fr);gap:18px;margin:24px 0 18px;align-items:stretch}
+.layout{display:grid;grid-template-columns:295px minmax(0,1fr);gap:18px;margin:24px 0 18px;align-items:start}
 .panel{border:1px solid var(--edge);background:var(--panel);border-radius:16px;overflow:hidden}.guide{padding:18px}.guide p{font-size:.86rem}.steps{display:grid;gap:7px;margin:16px 0 14px}
 button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--edge);background:#202e31;color:var(--text);border-radius:8px;padding:8px 12px}button:hover{border-color:var(--accent);color:var(--accent)}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .steps button{text-align:left;width:100%;display:grid;gap:3px}.steps small{font-family:var(--mono);color:var(--muted);overflow-wrap:anywhere}
-.terminal{background:#0c1518;display:flex;flex-direction:column;min-height:460px}
+.terminal{position:sticky;top:16px;background:#0c1518;display:flex;flex-direction:column;min-height:460px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#1b292c;border-bottom:1px solid var(--edge)}.indicator{display:inline-block;width:8px;height:8px;background:var(--accent);border-radius:50%;margin-right:6px}.terminal button{font-size:.82rem;padding:5px 9px}.terminal-actions{display:flex;gap:6px;flex-wrap:wrap}
 .output{height:377px;overflow:auto;padding:14px 16px;color:var(--text);font:14px/1.55 var(--mono)}.entry{white-space:pre-wrap;overflow-wrap:anywhere}.echo{color:var(--accent)}.error{color:#ffb6a4}.commandline{display:flex;align-items:baseline;gap:8px;padding:12px 16px;border-top:1px solid var(--edge);font:14px var(--mono);color:var(--accent)}
 .commandline input{background:transparent;color:var(--text);border:0;min-width:0;flex:1;padding:5px}.commandline input::placeholder{color:#a2b4ad}.host{overflow-wrap:anywhere}
 details{padding:16px 18px}summary{cursor:pointer;font-weight:700;color:var(--text)}.generator{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}.generator label{display:grid;gap:6px;font-size:.83rem;color:var(--muted)}.generator input,.generator select,.generator textarea{width:100%;background:#111b1e;color:var(--text);border:1px solid var(--edge);border-radius:7px;padding:8px}
 .generator [hidden]{display:none}.generator .wide{grid-column:1/-1}.generator textarea{resize:vertical;font-family:var(--mono)}.copyrow{display:flex;align-items:center;gap:12px}.copyrow button{background:var(--accent);color:#10231a;font-weight:700}.copyrow span{font-size:.85rem;color:var(--muted)}
-@media(max-width:780px){main{width:calc(100% - 28px);padding-top:24px}.layout{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.terminal{min-height:395px}.output{height:300px}.generator{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){main{width:calc(100% - 28px);padding-top:24px}.layout{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.terminal{position:static;grid-row:1;min-height:395px}.output{height:300px}.generator{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.steps,.generator{grid-template-columns:1fr}.commandline{flex-wrap:wrap}.commandline input{flex-basis:100%}}
 </style>
 </head>
@@ -34,6 +34,8 @@ details{padding:16px 18px}summary{cursor:pointer;font-weight:700;color:var(--tex
     <p>ボタンでコマンドを入力し、Enterで実行します。</p>
     <div id="steps" class="steps"></div>
     <p><code>help</code> で対応コマンドを表示。↑／↓で入力履歴を呼び出せます。</p>
+    <h2>サーバーを探索</h2>
+    <div id="explore" class="steps"></div>
   </section>
   <section class="panel terminal" aria-label="練習用ターミナル">
     <div class="bar">
@@ -84,7 +86,7 @@ const template = "#!/usr/bin/env bash\nset -euo pipefail\nfind ./demo-logs -type
 const lessons = [
   ["① サーバーに接続", "ssh trainee@lab-server"],
   ["② 現在地を表示", "pwd"],
-  ["③ ログを一覧表示", "ls -lh demo-logs"],
+  ["③ 権限と更新日時を見る", "ls -la"],
   ["④ 直近30日のログ", "find demo-logs -type f -mtime -30"],
   ["⑤ ERRORと前後2行", "grep -n -C 2 ERROR demo-logs/app.log"],
   ["⑥ シェルで検索を実行", "bash linux_shell_template.sh"],
@@ -95,21 +97,119 @@ const byId = (id) => document.getElementById(id);
 const output = byId("output");
 const command = byId("command");
 let state;
-function file(text, days = 0) { return {text, days}; }
+const day = 86_400_000;
+const encoder = new TextEncoder();
+const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tokyo" });
+const yearFormat = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Tokyo" });
+
+function node(type, options = {}) {
+  const { mode = type === "d" ? 0o755 : 0o644, owner = account, group = owner, days = 0, text = "" } = options;
+  const modified = new Date(Date.now() - days * day);
+  return { type, mode, owner, group, text, modified, size: type === "d" ? 4096 : encoder.encode(text).length };
+}
+
+function file(text, days = 0, options = {}) {
+  return node("-", { ...options, days, text: text ? text.replace(/\n?$/, "\n") : "" });
+}
+
+function createMachine(isServer) {
+  const machine = { cwd: home, dirs: new Map(), files: new Map() };
+  const directories = ["/", "/home", "/tmp", home, home + "/.ssh"];
+  if (isServer) directories.push(
+    "/etc", "/etc/ssh", "/etc/nginx", "/etc/nginx/conf.d", "/etc/systemd", "/etc/systemd/system",
+    "/usr", "/usr/bin", "/usr/local", "/usr/local/bin", "/usr/share",
+    "/var", "/var/log", "/var/log/nginx", "/var/log/myapp", "/var/log/myapp/archive", "/var/spool", "/var/spool/cron",
+    "/opt", "/opt/myapp", "/opt/myapp/bin", "/opt/myapp/config", "/opt/myapp/data",
+    "/srv", "/srv/www", "/srv/www/html", "/srv/backup", "/run", "/root",
+    logDir, home + "/upload", home + "/bin", home + "/docs", home + "/work",
+    home + "/work/reports", home + "/work/reports/2025", home + "/work/空白 を含む名前", home + "/shared"
+  );
+  for (const path of directories) {
+    const owner = path === home || under(path, home) ? account : "root";
+    const mode = path === "/tmp" ? 0o1777 : path === "/root" || path.endsWith("/.ssh") ? 0o700 : path === home + "/shared" ? 0o777 : 0o755;
+    machine.dirs.set(path, node("d", { owner, mode, days: owner === "root" ? 12 : 2 }));
+  }
+  const add = (path, text, days = 0, options = {}) => {
+    const owner = path === home || under(path, home) ? account : "root";
+    machine.files.set(path, file(text, days, { owner, ...options }));
+  };
+  const systemLog = (days, rows) => {
+    const date = new Date(Date.now() - days * day).toISOString().slice(0, 10);
+    return rows.map(([time, line]) => date + " " + time + " " + line).join("\n");
+  };
+  add(scriptPath, template, 2, { mode: 0o755 });
+  add(home + "/.bashrc", "export LANG=ja_JP.UTF-8\nexport PATH=/usr/local/bin:/usr/bin:/bin\nalias ll='ls -la'", 9);
+  add(home + "/.profile", '# Login shell environment\nexport EDITOR=vi\nexport PATH="$HOME/bin:$PATH"', 15);
+  add(home + "/.bash_history", isServer ? "pwd\nls -la\ncd /var/log\ntail -n 5 messages" : "pwd\nssh trainee@lab-server", 0, { mode: 0o600 });
+  if (!isServer) {
+    add(home + "/README.txt", "ここは手元のPCです。ssh trainee@lab-server で練習サーバーに接続します。");
+    add(home + "/.ssh/config", "Host lab-server\n    HostName lab-server\n    User trainee", 4, { mode: 0o600 });
+    return machine;
+  }
+
+  add(home + "/README.txt", [
+    "lab-server へようこそ。",
+    "ls -la ~                ホームの隠しファイルと権限を見る",
+    "cd /var/log; ls -lh     システムとアプリのログを探す（1行ずつ実行）",
+    "cat /etc/os-release     ディストリビューションを確認する",
+    "cat /opt/myapp/config/app.conf    アプリ設定を確認する",
+    "mkdir -p ~/work/test    仮想ディレクトリを作る",
+    "touch ~/work/test/sample.txt     ファイルを作る",
+    "stat ~/shared           数値の権限 0777 を確認する"
+  ].join("\n"), 1);
+  add(logPath, appLog);
+  add(logDir + "/batch.log", "INFO バッチ正常終了");
+  add(logDir + "/old.log", "INFO 過去の処理記録", 35);
+  add(home + "/.vimrc", "set number\nset encoding=utf-8\nset expandtab", 14);
+  add(home + "/.ssh/config", "Host lab-backup\n    User trainee\n    Port 22", 60, { mode: 0o600 });
+  add(home + "/bin/check-app.sh", '#!/usr/bin/env bash\nfind /var/log/myapp -type f -name "*.log" -mtime -30 -print', 8, { mode: 0o755 });
+  add(home + "/docs/notes.txt", "問い合わせメモ\n09:10 一部ユーザーで操作が遅い\n09:15 アプリログを確認\n09:20 データベース再接続で回復", 1);
+  add(home + "/docs/commands.txt", "pwd\nls -la\ncat /etc/hostname\ngrep -n -C 2 ERROR /var/log/myapp/app.log", 11);
+  add(home + "/work/reports/summary.csv", "date,status,rows\n2025-06-01,OK,418\n2025-06-02,WARN,405\n2025-06-03,OK,423", 4, { group: "users" });
+  add(home + "/work/reports/2025/june.txt", "2025年6月 月次レポート\n処理対象: 12,482件\n異常終了: 1件", 440);
+  add(home + "/work/空白 を含む名前/確認 メモ.txt", '引用符付きのパスを練習できます。\ncat "確認 メモ.txt"', 3);
+  add(home + "/shared/README.txt", "このディレクトリは練習用にモード 0777 を設定しています。", 7, { mode: 0o664 });
+  add("/etc/hostname", host, 60);
+  add("/etc/os-release", 'NAME="Red Hat Enterprise Linux"\nVERSION="9.6 (Plow)"\nID="rhel"\nVERSION_ID="9.6"\nPRETTY_NAME="Red Hat Enterprise Linux 9.6 (Plow)"', 80);
+  add("/etc/hosts", "127.0.0.1   localhost localhost.localdomain\n::1         localhost\n192.0.2.20  lab-server\n192.0.2.30  lab-backup", 16);
+  add("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\nnginx:x:995:995:Nginx user:/var/lib/nginx:/sbin/nologin\ntrainee:x:1000:1000:Training Account:/home/trainee:/bin/bash", 60);
+  add("/etc/group", "root:x:0:\nusers:x:100:\nnginx:x:995:\ntrainee:x:1000:", 60);
+  add("/etc/profile", "export PATH=/usr/local/bin:/usr/bin:/bin\nexport LANG=ja_JP.UTF-8", 49);
+  add("/etc/ssh/sshd_config", "# Training server SSH configuration\nPort 22\nPermitRootLogin no\nPubkeyAuthentication yes\nPasswordAuthentication yes", 10);
+  add("/etc/nginx/nginx.conf", "user nginx;\nworker_processes auto;\nevents { worker_connections 1024; }\nhttp { include /etc/nginx/conf.d/*.conf; }", 19);
+  add("/etc/nginx/conf.d/myapp.conf", "server {\n    listen 80;\n    server_name lab-server;\n    root /srv/www/html;\n    location /api/ { proxy_pass http://127.0.0.1:8080; }\n}", 8);
+  add("/etc/systemd/system/myapp.service", "[Unit]\nDescription=Training application\n\n[Service]\nUser=trainee\nExecStart=/opt/myapp/bin/start.sh\n\n[Install]\nWantedBy=multi-user.target", 15);
+  add("/var/log/messages", systemLog(0, [["08:50:01", "lab-server systemd[1]: Started Training application."], ["08:54:11", "lab-server kernel: network interface is up"], ["09:15:30", "lab-server myapp[1440]: Database connection recovered"]]));
+  add("/var/log/secure", systemLog(0, [["08:59:57", "lab-server sshd[1870]: Accepted publickey for trainee from 192.0.2.45 port 50132 ssh2"], ["10:10:05", "lab-server sshd[1933]: session closed for user trainee"]]), 0, { mode: 0o640, group: "adm" });
+  add("/var/log/cron", systemLog(1, [["01:00:01", "lab-server CROND[2183]: (trainee) CMD (/opt/myapp/bin/daily.sh)"], ["01:00:32", "lab-server CROND[2183]: (trainee) CMDEND (/opt/myapp/bin/daily.sh)"]]), 1);
+  add("/var/log/nginx/access.log", '192.0.2.45 - - "GET / HTTP/1.1" 200 418\n192.0.2.45 - - "GET /api/status HTTP/1.1" 503 88\n192.0.2.45 - - "GET /api/status HTTP/1.1" 200 42', 0, { owner: "nginx", group: "adm" });
+  add("/var/log/nginx/error.log", systemLog(0, [["08:59:00", "[notice] nginx started"], ["09:15:02", "[error] upstream timed out while reading response header"], ["09:15:30", "[info] upstream is responding"]]), 0, { owner: "nginx", group: "adm" });
+  add("/var/log/myapp/app.log", systemLog(0, [["09:15:00", "INFO 接続開始"], ["09:15:02", "WARN database ping timeout"], ["09:15:03", "ERROR データベースに接続失敗"], ["09:15:10", "INFO retry attempt=1"], ["09:15:30", "INFO 再接続に成功"]]), 0, { owner: account });
+  add("/var/log/myapp/batch.log", systemLog(2, [["01:00:00", "INFO import started"], ["01:00:15", "WARN skipped rows=2"], ["01:00:32", "INFO completed rows=418"]]), 2, { owner: account });
+  add("/var/log/myapp/audit.log", systemLog(6, [["12:00:00", "INFO user=trainee action=login"], ["12:02:34", "INFO user=trainee action=report_download"]]), 6, { owner: account });
+  add("/var/log/myapp/archive/app-previous.log", systemLog(42, [["07:12:01", "INFO archived app log"], ["07:14:02", "ERROR connection limit exceeded"]]), 42, { owner: account });
+  add("/opt/myapp/bin/start.sh", '#!/usr/bin/env bash\nset -euo pipefail\nprintf "%s\\n" "Starting myapp on port 8080"', 16, { owner: account, mode: 0o755 });
+  add("/opt/myapp/bin/daily.sh", '#!/usr/bin/env bash\nset -euo pipefail\nfind /opt/myapp/data -type f -mtime -1 -print', 5, { owner: account, mode: 0o755 });
+  add("/opt/myapp/config/app.conf", "APP_PORT=8080\nLOG_LEVEL=INFO\nLOG_DIR=/var/log/myapp\nDB_HOST=db.lab.example.com\nDB_PORT=5432\nDB_TIMEOUT=5", 4, { owner: account, group: "users", mode: 0o640 });
+  add("/opt/myapp/config/logging.conf", "level=INFO\nrotate=daily\nkeep_days=30\nencoding=UTF-8", 20);
+  add("/opt/myapp/data/orders.csv", "order_id,customer,quantity\n1001,東京商事,12\n1002,北関東工業,5\n1003,西日本物産,31", 3, { owner: account });
+  add("/opt/myapp/data/customers.csv", "customer_id,name\nC001,東京商事\nC002,北関東工業\nC003,西日本物産", 25, { owner: account });
+  add("/opt/myapp/data/import.pending", "", 0, { owner: account, mode: 0o664 });
+  add("/srv/www/html/index.html", "<!doctype html>\n<title>Training Web Server</title>\n<h1>lab-server</h1>\n<p>Application status dashboard</p>", 10);
+  add("/srv/www/html/health.txt", "OK", 0, { owner: "nginx" });
+  add("/srv/backup/manifest.txt", "backup-001  OK\nbackup-002  OK\nbackup-003  VERIFY_REQUIRED", 37);
+  add("/usr/local/bin/healthcheck", '#!/usr/bin/env bash\nprintf "%s\\n" "status=OK"', 28, { mode: 0o755 });
+  return machine;
+}
+
 function reset() {
   state = {
     side: "local", history: [], cursor: 0, draft: "", status: 0,
-    local: { cwd: home, dirs: new Set(["/", "/home", home, home + "/.ssh"]), files: new Map([[scriptPath, file(template)]]) },
-    server: { cwd: home, dirs: new Set(["/", "/home", home, logDir, home + "/upload"]), files: new Map([
-      [logPath, file(appLog)],
-      [logDir + "/batch.log", file("INFO バッチ正常終了")],
-      [logDir + "/old.log", file("INFO 過去の処理記録", 35)],
-      [scriptPath, file(template)]
-    ]) }
+    local: createMachine(false), server: createMachine(true)
   };
   output.replaceChildren();
   command.value = "";
-  append("左の①から順に試せます。対応コマンドを調べるには help を入力してください。");
+  append("練習コマンドの①から順に試せます。対応コマンドを調べるには help を入力してください。");
   render();
 }
 function append(value, className = "") {
@@ -166,6 +266,196 @@ function fail(message, status = 1) {
   append(message, "error");
   return status;
 }
+function lookup(machine, path) {
+  return machine.dirs.get(path) ?? machine.files.get(path);
+}
+function canAccess(data, bit) {
+  const traineeGroups = ["trainee", "users"];
+  const shift = data.owner === account ? 6 : traineeGroups.includes(data.group) ? 3 : 0;
+  return Boolean((data.mode >> shift) & bit);
+}
+function canTraverse(machine, path) {
+  for (let location = path; ; location = parentOf(location)) {
+    const directory = machine.dirs.get(location);
+    if (!directory || !canAccess(directory, 1)) return false;
+    if (location === "/") return true;
+  }
+}
+function childrenOf(machine, dir) {
+  return [...machine.dirs.keys(), ...machine.files.keys()].filter((path) => path !== dir && parentOf(path) === dir);
+}
+function permissions(data) {
+  let result = data.type;
+  for (const shift of [6, 3, 0]) {
+    result += data.mode & (4 << shift) ? "r" : "-";
+    result += data.mode & (2 << shift) ? "w" : "-";
+    const executable = data.mode & (1 << shift);
+    const special = data.mode & (0o1000 << (shift / 3));
+    result += special ? (shift ? (executable ? "s" : "S") : (executable ? "t" : "T")) : (executable ? "x" : "-");
+  }
+  return result;
+}
+function linksFor(machine, path, data) {
+  return data.type === "d" ? 2 + childrenOf(machine, path).filter((child) => machine.dirs.has(child)).length : 1;
+}
+function lsDate(date) {
+  const parts = Object.fromEntries(dateFormat.formatToParts(date).map(({ type, value }) => [type, value]));
+  const time = Date.now() - date.getTime() < 183 * day ? parts.hour + ":" + parts.minute : " " + yearFormat.format(date);
+  return parts.month + " " + parts.day.padStart(2) + " " + time;
+}
+function humanSize(size) {
+  if (size < 1024) return String(size);
+  const value = size / 1024;
+  return (value < 10 ? value.toFixed(1) : value.toFixed(0)) + "K";
+}
+function ls(machine, args) {
+  const { flags, operands } = parse(args);
+  const paths = operands.length ? operands : ["."];
+  let status = 0;
+  for (const raw of paths) {
+    const root = resolvePath(raw);
+    const entry = lookup(machine, root);
+    if (!entry) { status = fail("ls: cannot access '" + raw + "': No such file or directory", 2); continue; }
+    const showContents = entry.type === "d" && !flags.has("d");
+    if (!canTraverse(machine, parentOf(root)) ||
+        (showContents && (!canTraverse(machine, root) || !canAccess(entry, 4)))) {
+      status = fail("ls: cannot open '" + raw + "': Permission denied", 2);
+      continue;
+    }
+    const list = showContents
+      ? childrenOf(machine, root)
+        .filter((path) => flags.has("a") || flags.has("A") || !nameOf(path).startsWith("."))
+        .map((path) => ({ path, name: nameOf(path), data: lookup(machine, path) }))
+      : [{ path: root, name: raw, data: entry }];
+    if (showContents && flags.has("a")) {
+      const parent = parentOf(root);
+      list.unshift({ path: root, name: ".", data: entry }, { path: parent, name: "..", data: lookup(machine, parent) });
+    }
+    const sortName = (left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0;
+    list.sort((left, right) => (flags.has("t") ? right.data.modified - left.data.modified : 0) || sortName(left, right));
+    if (flags.has("r")) list.reverse();
+    const heading = paths.length > 1 && showContents ? raw + ":\n" : "";
+    if (!flags.has("l")) { append(heading + list.map(({ name }) => name).join("  ")); continue; }
+    const rows = list.map(({ path, name, data }) => [
+      permissions(data), String(linksFor(machine, path, data)), data.owner, data.group,
+      flags.has("h") ? humanSize(data.size) : String(data.size), lsDate(data.modified), name
+    ]);
+    const widths = [1, 2, 3, 4].map((column) => Math.max(0, ...rows.map((row) => row[column].length)));
+    const total = list.reduce((sum, { data }) => sum + Math.ceil(data.size / 4096) * 4, 0);
+    const header = showContents ? "total " + total + "\n" : "";
+    append(heading + header + rows.map(([mode, links, owner, group, size, date, name]) =>
+      [mode, links.padStart(widths[0]), owner.padEnd(widths[1]), group.padEnd(widths[2]), size.padStart(widths[3]), date, name].join(" ")
+    ).join("\n"));
+  }
+  return status;
+}
+function stat(machine, paths) {
+  if (!paths.length) return fail("stat: missing operand");
+  let status = 0;
+  for (const raw of paths) {
+    const path = resolvePath(raw);
+    const data = lookup(machine, path);
+    if (!data || !canTraverse(machine, parentOf(path))) {
+      status = fail("stat: cannot stat '" + raw + "': " + (data ? "Permission denied" : "No such file or directory"));
+      continue;
+    }
+    const mode = data.mode.toString(8).padStart(4, "0");
+    const type = data.type === "d" ? "directory" : data.size ? "regular file" : "regular empty file";
+    append(`  File: ${raw}\n  Size: ${data.size}\tType: ${type}\tLinks: ${linksFor(machine, path, data)}\nAccess: (${mode}/${permissions(data)})  Owner: ${data.owner}  Group: ${data.group}\nModify: ${data.modified.toISOString()}`);
+  }
+  return status;
+}
+function createDirectories(machine, paths, parents) {
+  if (!paths.length) return fail("mkdir: missing operand");
+  let status = 0;
+  for (const raw of paths) {
+    const path = resolvePath(raw);
+    if (lookup(machine, path) && (!parents || machine.files.has(path))) {
+      status = fail("mkdir: cannot create directory '" + raw + "': File exists");
+      continue;
+    }
+    const missing = [];
+    let firstParent = path;
+    while (!lookup(machine, firstParent)) {
+      missing.unshift(firstParent);
+      firstParent = parentOf(firstParent);
+    }
+    if (missing.length === 0) continue;
+    if (!machine.dirs.has(firstParent) || (!parents && missing.length > 1)) {
+      status = fail("mkdir: cannot create directory '" + raw + "': No such directory");
+      continue;
+    }
+    if (!canTraverse(machine, firstParent) || !canAccess(machine.dirs.get(firstParent), 2)) {
+      status = fail("mkdir: cannot create directory '" + raw + "': Permission denied");
+      continue;
+    }
+    for (const dir of missing) machine.dirs.set(dir, node("d"));
+  }
+  return status;
+}
+function touchFiles(machine, paths) {
+  if (!paths.length) return fail("touch: missing file operand");
+  let status = 0;
+  for (const raw of paths) {
+    const path = resolvePath(raw);
+    const data = lookup(machine, path);
+    const parent = machine.dirs.get(parentOf(path));
+    if (!parent) { status = fail("touch: cannot touch '" + raw + "': No such directory"); continue; }
+    if (!canTraverse(machine, parentOf(path)) || !(data ? data.owner === account || canAccess(data, 2) : canAccess(parent, 2))) {
+      status = fail("touch: cannot touch '" + raw + "': Permission denied");
+      continue;
+    }
+    if (data) data.modified = new Date();
+    else machine.files.set(path, file(""));
+  }
+  return status;
+}
+function changeMode(machine, operands) {
+  const [mode, ...paths] = operands;
+  if (!/^[0-7]{3,4}$/.test(mode ?? "") || !paths.length) return fail("使い方: chmod 755 ファイル名");
+  let status = 0;
+  for (const raw of paths) {
+    const path = resolvePath(raw);
+    const data = lookup(machine, path);
+    if (!data) { status = fail("chmod: cannot access '" + raw + "': No such file or directory"); continue; }
+    if (!canTraverse(machine, parentOf(path)) || data.owner !== account) {
+      status = fail("chmod: changing permissions of '" + raw + "': Operation not permitted");
+      continue;
+    }
+    data.mode = Number.parseInt(mode, 8);
+  }
+  return status;
+}
+function splitLines(text) {
+  return text ? text.replace(/\n$/, "").split("\n") : [];
+}
+function readFiles(machine, verb, args) {
+  const { operands: paths, flags, values } = parse(args, verb === "cat" ? [] : ["-n"]);
+  if (!paths.length) return fail("使い方: " + verb + " ファイル名");
+  const count = Number(values["-n"] ?? 10);
+  if (verb !== "cat" && (!Number.isInteger(count) || count < 0)) return fail(verb + ": 行数には0以上の整数を指定してください。");
+  let status = 0;
+  let lineNumber = 0;
+  for (const raw of paths) {
+    const path = resolvePath(raw);
+    if (!canTraverse(machine, parentOf(path)) && machine.dirs.has(parentOf(path))) {
+      status = fail(verb + ": " + raw + ": Permission denied"); continue;
+    }
+    const data = machine.files.get(path);
+    if (!data) {
+      status = fail(verb + ": " + raw + ": " + (machine.dirs.has(path) ? "Is a directory" : "No such file or directory"));
+      continue;
+    }
+    if (!canAccess(data, 4)) { status = fail(verb + ": " + raw + ": Permission denied"); continue; }
+    let lines = splitLines(data.text);
+    if (verb === "head") lines = lines.slice(0, count);
+    if (verb === "tail") lines = count ? lines.slice(-count) : [];
+    if (flags.has("n") && verb === "cat") lines = lines.map((line) => String(++lineNumber).padStart(6) + "\t" + line);
+    const heading = paths.length > 1 && verb !== "cat" ? "==> " + raw + " <==\n" : "";
+    append(heading + lines.join("\n"));
+  }
+  return status;
+}
 function displayPath(raw, root, path) {
   return path === root ? raw : raw.replace(/\/$/, "") + "/" + path.slice(root === "/" ? 1 : root.length + 1);
 }
@@ -173,16 +463,50 @@ function findFiles(args) {
   const machine = current();
   const start = args[0] && !args[0].startsWith("-") ? args[0] : ".";
   const root = resolvePath(start);
-  const name = args[args.indexOf("-name") + 1];
-  const days = args[args.indexOf("-mtime") + 1];
-  if (!(machine.dirs.has(root) || machine.files.has(root))) return fail("find: " + start + ": No such file or directory");
-  const found = [...machine.files].filter(([path, data]) =>
-    (path === root || under(path, root)) &&
-    (!args.includes("-name") || (name?.startsWith("*") ? nameOf(path).endsWith(name.slice(1)) : nameOf(path) === name)) &&
-    (!args.includes("-mtime") || (/^-\d+$/.test(days) ? data.days < Number(days.slice(1)) : data.days === Number(days)))
-  );
-  append(found.map(([path]) => displayPath(start, root, path)).join("\n"));
-  return 0;
+  if (!lookup(machine, root)) return fail("find: '" + start + "': No such file or directory");
+
+  const matches = [];
+  let name;
+  let type;
+  let maxDepth = Infinity;
+  let ageMatches = () => true;
+  for (let i = start === args[0] ? 1 : 0; i < args.length; i++) {
+    const option = args[i];
+    if (option === "-print") continue;
+    const value = args[++i];
+    if (option === "-name" && value !== undefined) {
+      const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      name = new RegExp("^" + value.split("*").map((part) => part.split("?").map(escape).join(".")).join(".*") + "$", "u");
+    } else if (option === "-type" && ["f", "d"].includes(value)) {
+      type = value === "f" ? "-" : "d";
+    } else if (option === "-maxdepth" && /^\d+$/.test(value)) {
+      maxDepth = Number(value);
+    } else if (option === "-mtime" && /^[+-]?\d+$/.test(value)) {
+      const limit = Math.abs(Number(value));
+      ageMatches = (age) => value.startsWith("-") ? age < limit : value.startsWith("+") ? age > limit : age === limit;
+    } else {
+      return fail("find: 練習端末で使える条件は -name、-type f/d、-mtime、-maxdepth、-print です。");
+    }
+  }
+
+  let status = 0;
+  const now = Date.now();
+  function visit(path, depth) {
+    const data = lookup(machine, path);
+    const label = displayPath(start, root, path);
+    const age = Math.floor((now - data.modified) / day);
+    if ((!name || name.test(nameOf(path) || "/")) && (!type || type === data.type) && ageMatches(age)) matches.push(label);
+    if (data.type !== "d" || depth >= maxDepth) return;
+    if (!canAccess(data, 4) || !canAccess(data, 1)) {
+      status = fail("find: '" + label + "': Permission denied");
+      return;
+    }
+    for (const child of childrenOf(machine, path)) visit(child, depth + 1);
+  }
+  if (!canTraverse(machine, parentOf(root))) return fail("find: '" + start + "': Permission denied");
+  visit(root, 0);
+  append(matches.join("\n"));
+  return status;
 }
 function grepFiles(args) {
   const {flags, values, operands} = parse(args, ["-C", "-A", "-B", "--include"]);
@@ -213,8 +537,11 @@ function grepFiles(args) {
       if (include && !(include.startsWith("*") ? nameOf(path).endsWith(include.slice(1)) : nameOf(path) === include)) continue;
       const data = machine.files.get(path);
       if (!data) { fail("grep: " + target + ": 読み取れるファイルがありません"); error = true; continue; }
+      if (!canTraverse(machine, parentOf(path)) || !canAccess(data, 4)) {
+        fail("grep: " + displayPath(target, root, path) + ": Permission denied"); error = true; continue;
+      }
       const filename = displayPath(target, root, path);
-      const lines = data.text.split("\n");
+      const lines = splitLines(data.text);
       const hits = new Set(lines.flatMap((line, index) => matcher(line) ? [index] : []));
       matched ||= hits.size > 0;
       if (flags.has("l")) { if (hits.size) results.push(filename); continue; }
@@ -250,7 +577,15 @@ function copyBetween(args) {
   const targetRaw = toRemote?.[1] ?? target;
   if (targetMachine.dirs.has(targetPath)) targetPath = (targetPath === "/" ? "" : targetPath) + "/" + nameOf(sourcePath);
   else if (targetRaw.endsWith("/") || !targetMachine.dirs.has(parentOf(targetPath))) return fail("scp: 転送先のディレクトリが見つかりません。");
-  targetMachine.files.set(targetPath, file(data.text));
+  const destination = targetMachine.files.get(targetPath);
+  const destinationParent = parentOf(targetPath);
+  if (targetMachine.dirs.has(targetPath)) return fail("scp: 転送先と同じ名前のディレクトリがあります。");
+  if (!canTraverse(sourceMachine, parentOf(sourcePath)) || !canAccess(data, 4) ||
+      !canTraverse(targetMachine, destinationParent) ||
+      !(destination ? canAccess(destination, 2) : canAccess(targetMachine.dirs.get(destinationParent), 2))) {
+    return fail("scp: Permission denied");
+  }
+  targetMachine.files.set(targetPath, file(data.text, 0, {mode: destination?.mode ?? (data.mode & 0o755)}));
   append(nameOf(sourcePath) + "   100%   転送完了");
   return 0;
 }
@@ -261,7 +596,7 @@ function execute(text) {
   const [item] = operands;
   switch (verb) {
     case "help":
-      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls / cat / head / tail\n検索   find / grep\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
+      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls -la / cat -n / head / tail / stat\n作成   mkdir -p / touch / chmod 755\n検索   find / grep\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
       return 0;
     case "ssh": {
       const {operands: hosts, values} = parse(args, ["-i", "-o", "-p"]);
@@ -269,6 +604,7 @@ function execute(text) {
       if (hosts[0] !== "trainee@lab-server") return fail("練習用の接続先は trainee@lab-server です。");
       state.side = "server";
       state.server.cwd = home;
+      state.server.previous = undefined;
       const method = values["-i"] ? "鍵指定" : values["-o"] === "PreferredAuthentications=password" ? "パスワード認証" : "既定の認証";
       append("lab-server に接続しました（" + method + "の演習）。");
       return 0;
@@ -283,42 +619,31 @@ function execute(text) {
     case "pwd": append(machine.cwd); return 0;
     case "cd": {
       const destination = item === "-" ? machine.previous : resolvePath(item ?? "~");
-      if (!machine.dirs.has(destination)) return fail("cd: " + (item ?? "~") + ": No such directory");
+      if (!machine.dirs.has(destination)) return fail("cd: " + (item ?? "~") + ": " + (machine.files.has(destination) ? "Not a directory" : "No such file or directory"));
+      if (!canTraverse(machine, destination)) return fail("cd: " + (item ?? "~") + ": Permission denied");
       machine.previous = machine.cwd;
       machine.cwd = destination;
       if (item === "-") append(destination);
       return 0;
     }
-    case "ls": {
-      const root = resolvePath(item);
-      if (machine.files.has(root)) { append(nameOf(root)); return 0; }
-      if (!machine.dirs.has(root)) return fail("ls: ディレクトリが見つかりません。");
-      const entries = [...machine.dirs, ...machine.files.keys()].filter((path) => path !== root && parentOf(path) === root && (flags.has("a") || !nameOf(path).startsWith("."))).sort();
-      append(entries.map((path) => flags.has("l") ? (machine.dirs.has(path) ? "d " : "- ") + nameOf(path) : nameOf(path)).join(flags.has("l") ? "\n" : "  "));
-      return 0;
-    }
+    case "ls": return ls(machine, args);
     case "cat":
     case "head":
-    case "tail": {
-      const {operands: paths, values} = parse(args, ["-n"]);
-      const source = machine.files.get(resolvePath(paths[0]));
-      if (!source) return fail(verb + ": ファイルが見つかりません。");
-      const lines = source.text.split("\n");
-      const count = Number(values["-n"] ?? 10);
-      if (verb !== "cat" && (!Number.isInteger(count) || count < 0)) return fail(verb + ": 行数には0以上の整数を指定してください。");
-      append(verb === "cat" ? source.text : (verb === "head" ? lines.slice(0, count) : count ? lines.slice(-count) : []).join("\n"));
-      return 0;
-    }
+    case "tail": return readFiles(machine, verb, args);
+    case "stat": return stat(machine, operands);
+    case "mkdir": return createDirectories(machine, operands, flags.has("p"));
+    case "touch": return touchFiles(machine, operands);
+    case "chmod": return changeMode(machine, operands);
     case "find": return findFiles(args);
     case "grep": return grepFiles(args);
     case "bash": {
       const source = machine.files.get(resolvePath(item));
-      if (source?.text !== template) return fail("練習用の linux_shell_template.sh を指定してください。");
+      if (source?.text !== template + "\n") return fail("練習用の linux_shell_template.sh を指定してください。");
       if (flags.has("n")) return 0;
       if (!machine.dirs.has(resolvePath("demo-logs"))) return fail("demo-logs があるディレクトリで実行してください。");
-      const paths = [...machine.files].filter(([path, data]) => under(path, resolvePath("demo-logs")) && path.endsWith(".log") && data.days < 30);
+      const paths = [...machine.files].filter(([path, data]) => under(path, resolvePath("demo-logs")) && path.endsWith(".log") && Date.now() - data.modified < 30 * day);
       const result = ["[INFO] 処理開始", ...paths.map(([path]) => "./" + path.slice(machine.cwd.length + 1)), "[INFO] 正常終了"];
-      machine.dirs.add(parentOf(resultPath));
+      if (!machine.dirs.has(parentOf(resultPath))) machine.dirs.set(parentOf(resultPath), node("d"));
       machine.files.set(resultPath, file(result.join("\n")));
       append("ログ: " + resultPath + "\n" + result.join("\n"));
       return 0;
@@ -334,16 +659,28 @@ function execute(text) {
     default: return fail(verb + ": この練習端末では未対応です。help で確認してください。", 127);
   }
 }
-for (const [title, value] of lessons) {
-  const button = document.createElement("button");
-  const caption = document.createElement("small");
-  button.type = "button";
-  button.textContent = title;
-  caption.textContent = value;
-  button.append(caption);
-  button.addEventListener("click", () => { command.value = value; command.focus(); });
-  byId("steps").append(button);
+const explore = [
+  ["システム設定", "cat /etc/os-release"],
+  ["ログディレクトリ", "ls -lah /var/log"],
+  ["アプリのログ", "tail -n 5 /var/log/myapp/app.log"],
+  ["アプリ設定", "cat /opt/myapp/config/app.conf"],
+  ["権限を数値で確認", "stat ~/shared"],
+  ["作業ディレクトリを作成", "mkdir -p ~/work/test"]
+];
+function addCommandButtons(group, examples) {
+  for (const [title, value] of examples) {
+    const button = document.createElement("button");
+    const caption = document.createElement("small");
+    button.type = "button";
+    button.textContent = title;
+    caption.textContent = value;
+    button.append(caption);
+    button.addEventListener("click", () => { command.value = value; command.focus(); });
+    byId(group).append(button);
+  }
 }
+addCommandButtons("steps", lessons);
+addCommandButtons("explore", explore);
 byId("terminal-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const value = command.value.trim();
