@@ -267,9 +267,14 @@ function render() {
   byId("prompt").textContent = prompt();
   byId("machine").textContent = state.side === "local" ? "手元のPC · workstation" : "接続中 · lab-server";
 }
-function argsFrom(text) {
-  const tokens = text.match(/(?:[^\s'"\\]+|'[^']*'|"[^"]*"|\\.)+/g) || [];
-  return tokens.map((token) => token.replace(/'([^']*)'|"([^"]*)"|\\(.)/g, (_, single, double, escaped) => single ?? double ?? escaped));
+function shellStages(text) {
+  const tokens = text.match(/\||(?:[^\s'"\\|]+|'[^']*'|"[^"]*"|\\.)+/g) || [];
+  const stages = [[]];
+  for (const token of tokens) {
+    if (token === "|") stages.push([]);
+    else stages.at(-1).push(token.replace(/'([^']*)'|"([^"]*)"|\\(.)/g, (_, single, double, escaped) => single ?? double ?? escaped));
+  }
+  return stages;
 }
 function parse(args, takesValue = []) {
   const flags = new Set();
@@ -453,7 +458,7 @@ function changeMode(machine, operands) {
 function splitLines(text) {
   return text ? text.replace(/\n$/, "").split("\n") : [];
 }
-function readFiles(machine, verb, args) {
+function readFiles(machine, verb, args, emit = (text) => append(text.replace(/\n$/, ""))) {
   const { operands: paths, flags, values } = parse(args, verb === "cat" ? [] : ["-n"]);
   if (!paths.length) return fail("使い方: " + verb + " ファイル名");
   const count = Number(values["-n"] ?? 10);
@@ -476,113 +481,219 @@ function readFiles(machine, verb, args) {
     if (verb === "tail") lines = count ? lines.slice(-count) : [];
     if (flags.has("n") && verb === "cat") lines = lines.map((line) => String(++lineNumber).padStart(6) + "\t" + line);
     const heading = paths.length > 1 && verb !== "cat" ? "==> " + raw + " <==\n" : "";
-    append(heading + lines.join("\n"));
+    if (heading || lines.length) emit(heading + lines.join("\n") + "\n");
   }
   return status;
 }
 function displayPath(raw, root, path) {
   return path === root ? raw : raw.replace(/\/$/, "") + "/" + path.slice(root === "/" ? 1 : root.length + 1);
 }
-function findFiles(args) {
-  const machine = current();
-  const start = args[0] && !args[0].startsWith("-") ? args[0] : ".";
-  const root = resolvePath(start);
-  if (!lookup(machine, root)) return fail("find: '" + start + "': No such file or directory");
+function globPattern(value, ignoreCase = false) {
+  const escaped = value.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".");
+  return new RegExp("^" + escaped + "$", ignoreCase ? "iu" : "u");
+}
 
-  const matches = [];
-  let name;
-  let type;
+function formatFindEntry(format, path, data) {
+  const date = Object.fromEntries(findDateFormat.formatToParts(data.modified).map(({ type, value }) => [type, value]));
+  const fields = { p: path, f: nameOf(path) || "/", s: data.size,
+    TY: date.year, Tm: date.month, Td: date.day, TH: date.hour, TM: date.minute, "%": "%" };
+  return format.replace(/\\([ntr\\])|%(TY|Tm|Td|TH|TM|[pfs%])/g, (_, escape, field) =>
+    escape ? { n: "\n", t: "\t", r: "\r", "\\": "\\" }[escape] : fields[field]);
+}
+
+const findDateFormat = new Intl.DateTimeFormat("en", {
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23", timeZone: "Asia/Tokyo"
+});
+
+function findFiles(args, emit = append) {
+  const machine = current();
+  const starts = [];
+  let index = 0;
+  while (index < args.length && !args[index].startsWith("-")) starts.push(args[index++]);
+  if (!starts.length) starts.push(".");
+
+  const tests = [];
+  const actions = [];
+  const now = Date.now();
   let maxDepth = Infinity;
-  let ageMatches = () => true;
-  for (let i = start === args[0] ? 1 : 0; i < args.length; i++) {
-    const option = args[i];
-    if (option === "-print") continue;
-    const value = args[++i];
-    if (option === "-name" && value !== undefined) {
-      const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      name = new RegExp("^" + value.split("*").map((part) => part.split("?").map(escape).join(".")).join(".*") + "$", "u");
+  for (; index < args.length; index++) {
+    const option = args[index];
+    if (option === "-print") {
+      actions.push((label) => label + "\n");
+      continue;
+    }
+    if (!["-name", "-iname", "-type", "-maxdepth", "-mtime", "-mmin", "-printf"].includes(option)) {
+      return fail("find: 未対応の条件 " + option + "。find --help で確認できます。");
+    }
+    const value = args[++index];
+    if (value === undefined) return fail("find: " + option + " に値を指定してください。");
+    if (option === "-name" || option === "-iname") {
+      const name = globPattern(value, option === "-iname");
+      tests.push((path) => name.test(nameOf(path) || "/"));
     } else if (option === "-type" && ["f", "d"].includes(value)) {
-      type = value === "f" ? "-" : "d";
+      const type = value === "f" ? "-" : "d";
+      tests.push((_path, data) => data.type === type);
     } else if (option === "-maxdepth" && /^\d+$/.test(value)) {
       maxDepth = Number(value);
-    } else if (option === "-mtime" && /^[+-]?\d+$/.test(value)) {
+    } else if (["-mtime", "-mmin"].includes(option) && /^[+-]?\d+$/.test(value)) {
       const limit = Math.abs(Number(value));
-      ageMatches = (age) => value.startsWith("-") ? age < limit : value.startsWith("+") ? age > limit : age === limit;
+      const unit = option === "-mtime" ? day : 60_000;
+      tests.push((_path, data) => {
+        const age = Math.floor((now - data.modified) / unit);
+        if (value.startsWith("-")) return age < limit;
+        if (value.startsWith("+")) return age > limit;
+        return age === limit;
+      });
+    } else if (option === "-printf") {
+      actions.push((label, data) => formatFindEntry(value, label, data));
     } else {
-      return fail("find: 練習端末で使える条件は -name、-type f/d、-mtime、-maxdepth、-print です。");
+      return fail("find: " + option + ": 無効な値 " + value);
     }
   }
 
+  if (!actions.length) actions.push((label) => label + "\n");
+  const results = [];
   let status = 0;
-  const now = Date.now();
-  function visit(path, depth) {
+  function visit(start, root, path, depth) {
     const data = lookup(machine, path);
     const label = displayPath(start, root, path);
-    const age = Math.floor((now - data.modified) / day);
-    if ((!name || name.test(nameOf(path) || "/")) && (!type || type === data.type) && ageMatches(age)) matches.push(label);
+    if (tests.every((test) => test(path, data))) {
+      for (const action of actions) results.push(action(label, data));
+    }
     if (data.type !== "d" || depth >= maxDepth) return;
     if (!canAccess(data, 4) || !canAccess(data, 1)) {
       status = fail("find: '" + label + "': Permission denied");
       return;
     }
-    for (const child of childrenOf(machine, path)) visit(child, depth + 1);
+    for (const child of childrenOf(machine, path)) visit(start, root, child, depth + 1);
   }
-  if (!canTraverse(machine, parentOf(root))) return fail("find: '" + start + "': Permission denied");
-  visit(root, 0);
-  append(matches.join("\n"));
+  for (const start of starts) {
+    const root = resolvePath(start);
+    if (!lookup(machine, root)) {
+      status = fail("find: '" + start + "': No such file or directory");
+    } else if (!canTraverse(machine, parentOf(root))) {
+      status = fail("find: '" + start + "': Permission denied");
+    } else {
+      visit(start, root, root, 0);
+    }
+  }
+  emit(results.join(""));
   return status;
 }
-function grepFiles(args) {
-  const {flags, values, operands} = parse(args, ["-C", "-A", "-B", "--include"]);
-  const [pattern, ...targets] = operands;
-  if (pattern === undefined || !targets.length) return fail("使い方: grep -n -C 2 ERROR demo-logs/app.log", 2);
-  const machine = current();
-  let matcher;
-  try {
-    if (flags.has("F")) {
-      const needle = flags.has("i") ? pattern.toLowerCase() : pattern;
-      matcher = (line) => (flags.has("i") ? line.toLowerCase() : line).includes(needle);
-    } else {
-      const expression = new RegExp(pattern, flags.has("i") ? "i" : "");
-      matcher = (line) => expression.test(line);
+
+function parseGrep(args) {
+  const flags = new Set();
+  const options = { before: 0, after: 0, includes: [], patterns: [], operands: [] };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--") { options.operands.push(...args.slice(index + 1)); break; }
+    if (arg === "-" || !arg.startsWith("-")) { options.operands.push(arg); continue; }
+    if (arg === "--include" || arg.startsWith("--include=")) {
+      const glob = arg.includes("=") ? arg.slice("--include=".length) : args[++index];
+      if (glob === undefined) throw new Error("--include にファイル名のパターンを指定してください。");
+      options.includes.push(globPattern(glob));
+      continue;
     }
-  } catch { return fail("grep: 無効な正規表現です。", 2); }
-  const before = Number(values["-B"] ?? values["-C"] ?? 0) || 0;
-  const after = Number(values["-A"] ?? values["-C"] ?? 0) || 0;
-  const results = [];
-  let matched = false;
-  let error = false;
-  for (const target of targets) {
-    const root = resolvePath(target);
-    const recursive = flags.has("r") && machine.dirs.has(root);
-    const selected = recursive ? [...machine.files.keys()].filter((path) => under(path, root)) : [root];
-    for (const path of selected) {
-      const include = values["--include"];
-      if (include && !(include.startsWith("*") ? nameOf(path).endsWith(include.slice(1)) : nameOf(path) === include)) continue;
-      const data = machine.files.get(path);
-      if (!data) { fail("grep: " + target + ": 読み取れるファイルがありません"); error = true; continue; }
-      if (!canTraverse(machine, parentOf(path)) || !canAccess(data, 4)) {
-        fail("grep: " + displayPath(target, root, path) + ": Permission denied"); error = true; continue;
+    for (let offset = 1; offset < arg.length; offset++) {
+      const flag = arg[offset];
+      if ("rRFEivnHhcl".includes(flag)) {
+        flags.add(flag);
+        continue;
       }
-      const filename = displayPath(target, root, path);
-      const lines = splitLines(data.text);
-      const hits = new Set(lines.flatMap((line, index) => matcher(line) ? [index] : []));
-      matched ||= hits.size > 0;
-      if (flags.has("l")) { if (hits.size) results.push(filename); continue; }
-      const showFile = flags.has("H") || recursive || targets.length > 1;
-      if (flags.has("c")) { results.push((showFile ? filename + ":" : "") + hits.size); continue; }
-      let previous = -1;
-      lines.forEach((line, index) => {
-        if (![...hits].some((hit) => hit - before <= index && index <= hit + after)) return;
-        if ((before || after) && previous >= 0 && index > previous + 1) results.push("--");
-        previous = index;
-        const delimiter = hits.has(index) ? ":" : "-";
-        results.push((showFile ? filename + delimiter : "") + (flags.has("n") ? (index + 1) + delimiter : "") + line);
-      });
+      if (!"ABCe".includes(flag)) throw new Error("未対応のオプション " + arg + "。grep --help で確認できます。");
+      const value = arg.slice(offset + 1) || args[++index];
+      if (flag === "e" && value !== undefined) {
+        options.patterns.push(value);
+      } else {
+        if (!/^\d+$/.test(value)) throw new Error("-" + flag + " に0以上の行数を指定してください。");
+        if (flag !== "B") options.after = Number(value);
+        if (flag !== "A") options.before = Number(value);
+      }
+      break;
     }
   }
-  append(results.join("\n"));
-  return error ? 2 : matched ? 0 : 1;
+  return { flags, ...options };
+}
+
+function basicGrepPattern(pattern) {
+  return pattern.replace(/\[(?:\\.|[^\]\\])*\]|\\([+?(){}|])|\\.|([+?(){}|])/g,
+    (match, escaped, plain) => escaped ?? (plain ? "\\" + plain : match));
+}
+
+function grepFiles(args, input, emit = append) {
+  const machine = current();
+  let settings;
+  let matchLine;
+  try {
+    settings = parseGrep(args);
+    const { flags, patterns, operands } = settings;
+    if (!patterns.length) {
+      const pattern = operands.shift();
+      if (pattern === undefined) throw new Error("使い方: grep -n -C 2 ERROR demo-logs/app.log");
+      patterns.push(pattern);
+    }
+    const ignoreCase = flags.has("i");
+    if (flags.has("F")) {
+      const needles = patterns.map((pattern) => ignoreCase ? pattern.toLowerCase() : pattern);
+      matchLine = (line) => needles.some((needle) => (ignoreCase ? line.toLowerCase() : line).includes(needle));
+    } else {
+      const expressions = patterns.map((pattern) => new RegExp(flags.has("E") ? pattern : basicGrepPattern(pattern), ignoreCase ? "i" : ""));
+      matchLine = (line) => expressions.some((expression) => expression.test(line));
+    }
+  } catch (error) {
+    return fail("grep: " + error.message, 2);
+  }
+
+  const { flags, before, after, includes, operands } = settings;
+  const recursive = flags.has("r") || flags.has("R");
+  const targets = operands.length ? operands : [recursive && input === undefined ? "." : "-"];
+  const results = [];
+  let matched = false;
+  let status = 0;
+  function search(text, label, showFile) {
+    const lines = splitLines(text);
+    const hits = lines.map((line) => matchLine(line) !== flags.has("v"));
+    const count = hits.filter(Boolean).length;
+    matched ||= count > 0;
+    if (flags.has("l")) { if (count) results.push(label); return; }
+    if (flags.has("c")) { results.push((showFile ? label + ":" : "") + count); return; }
+    let previous = -1;
+    for (let index = 0; index < lines.length; index++) {
+      if (!hits.slice(Math.max(0, index - after), index + before + 1).some(Boolean)) continue;
+      if ((before || after) && previous >= 0 && index > previous + 1) results.push("--");
+      previous = index;
+      const delimiter = hits[index] ? ":" : "-";
+      results.push((showFile ? label + delimiter : "") + (flags.has("n") ? (index + 1) + delimiter : "") + lines[index]);
+    }
+  }
+  function readTarget(raw, root, path, nested = false) {
+    const label = displayPath(raw, root, path);
+    const data = lookup(machine, path);
+    if (!data) { status = fail("grep: " + label + ": No such file or directory", 2); return; }
+    if (data.type === "d" && !recursive) { status = fail("grep: " + label + ": Is a directory", 2); return; }
+    if (data.type === "-" && includes.length && !includes.some((pattern) => pattern.test(nameOf(path)))) return;
+    if (!canTraverse(machine, parentOf(path)) || !canAccess(data, 4) || (data.type === "d" && !canAccess(data, 1))) {
+      status = fail("grep: " + label + ": Permission denied", 2);
+      return;
+    }
+    if (data.type === "d") {
+      for (const child of childrenOf(machine, path)) readTarget(raw, root, child, true);
+    } else {
+      search(data.text, label, flags.has("H") || (!flags.has("h") && (nested || targets.length > 1)));
+    }
+  }
+  for (const target of targets) {
+    if (target === "-") {
+      if (input === undefined) return fail("grep: ファイル名を指定するか、パイプで検索対象を渡してください。", 2);
+      search(input, "(standard input)", flags.has("H") || (!flags.has("h") && targets.length > 1));
+    } else {
+      const root = resolvePath(target);
+      readTarget(target, root, root);
+    }
+  }
+  if (results.length) emit(results.join("\n") + "\n");
+  return status || (matched ? 0 : 1);
 }
 function copyBetween(args) {
   if (state.side !== "local") return fail("この演習のSCPは手元のPCで実行します。exit で戻ってください。");
@@ -613,14 +724,36 @@ function copyBetween(args) {
   append(nameOf(sourcePath) + "   100%   転送完了");
   return 0;
 }
+function runPipeline(stages) {
+  if (stages.some((stage) => stage.length === 0)) return fail("bash: パイプの前後にコマンドを指定してください。", 2);
+  const [first, ...filters] = stages;
+  if (!["find", "grep", "cat", "head", "tail"].includes(first[0]) || filters.some(([verb]) => verb !== "grep")) {
+    return fail("練習端末では find / grep / cat / head / tail の出力を grep に渡せます。", 2);
+  }
+  let input;
+  let status = 0;
+  for (const [verb, ...args] of stages) {
+    let result = "";
+    const emit = (text) => { result += text; };
+    if (verb === "find") status = findFiles(args, emit);
+    else if (verb === "grep") status = grepFiles(args, input, emit);
+    else status = readFiles(current(), verb, args, emit);
+    input = result;
+  }
+  append(input.replace(/\n$/, ""));
+  return status;
+}
+
 function execute(text) {
-  const [verb, ...args] = argsFrom(text);
+  const stages = shellStages(text);
+  if (stages.length > 1) return runPipeline(stages);
+  const [verb, ...args] = stages[0];
   const machine = current();
   const {operands, flags} = parse(args);
   const [item] = operands;
   switch (verb) {
     case "help":
-      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls -la / cat -n / head / tail / stat\n作成   mkdir -p / touch / chmod 755\n検索   find / grep\n編集   vi ファイル名（i / Esc / :wq / :q!）\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
+      append("接続   ssh trainee@lab-server / exit / scp\n操作   pwd / hostname / whoami / cd / ls -la / cat -n / head / tail / stat\n作成   mkdir -p / touch / chmod 755\n検索   find --help / grep --help / cat ファイル | grep パターン\n編集   vi ファイル名（i / Esc / :wq / :q!）\n確認   bash linux_shell_template.sh / echo $PATH / echo $? / command -v mailx\n画面   clear\nSSHは鍵指定 (-i) やパスワード指定 (-o PreferredAuthentications=password) も試せます。講習用パスワードの入力は不要です。");
       return 0;
     case "ssh": {
       const {operands: hosts, values} = parse(args, ["-i", "-o", "-p"]);
@@ -659,8 +792,18 @@ function execute(text) {
     case "mkdir": return createDirectories(machine, operands, flags.has("p"));
     case "touch": return touchFiles(machine, operands);
     case "chmod": return changeMode(machine, operands);
-    case "find": return findFiles(args);
-    case "grep": return grepFiles(args);
+    case "find":
+      if (args[0] === "--help") {
+        append("find [開始パス] -type f/d -name 'パターン' -iname 'パターン' -maxdepth N -mtime N -mmin N -print -printf '書式'");
+        return 0;
+      }
+      return findFiles(args, (value) => append(value.replace(/\n$/, "")));
+    case "grep":
+      if (args[0] === "--help") {
+        append("grep [-rRFinHhvclE] [-A N] [-B N] [-C N] [-e パターン] [--include='*.log'] パターン ファイル");
+        return 0;
+      }
+      return grepFiles(args, undefined, (value) => append(value.replace(/\n$/, "")));
     case "bash": {
       const source = machine.files.get(resolvePath(item));
       if (source?.text !== template + "\n") return fail("練習用の linux_shell_template.sh を指定してください。");
@@ -893,6 +1036,8 @@ const explore = [
   ["アプリのログ", "tail -n 5 /var/log/myapp/app.log"],
   ["アプリ設定", "cat /opt/myapp/config/app.conf"],
   ["権限を数値で確認", "stat ~/shared"],
+  ["全ログからエラーを検索", "grep -riHnC2 --include='*.log' ERROR /var/log/myapp"],
+  ["検索結果をパイプで絞る", "find /var/log/myapp -type f -name '*.log' -mtime -30 | grep -i app"],
   ["作業ディレクトリを作成", "mkdir -p ~/work/test"],
   ["viでファイルを編集", "vi ~/work/vi-practice.txt"]
 ];
