@@ -1037,7 +1037,7 @@ const explore = [
   ["アプリ設定", "cat /opt/myapp/config/app.conf"],
   ["権限を数値で確認", "stat ~/shared"],
   ["全ログからエラーを検索", "grep -riHnC2 --include='*.log' ERROR /var/log/myapp"],
-  ["検索結果をパイプで絞る", "find /var/log/myapp -type f -name '*.log' -mtime -30 | grep -i app"],
+  ["検索結果をパイプで絞る", "find /var/log/myapp -type f -name '*.log' -mtime -30 | grep -i 'app[.]log$'"],
   ["作業ディレクトリを作成", "mkdir -p ~/work/test"],
   ["viでファイルを編集", "vi ~/work/vi-practice.txt"]
 ];
